@@ -1,0 +1,54 @@
+@startuml activity-uc-50-kelola-voucher-toko
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-50: Kelola Voucher Toko**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Voucher Toko";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT `vouchers` WHERE `store_id = toko_aktif`\nbeserta jumlah terpakai (`voucher_usages`);
+|Sistem (Laravel)|
+:Tampilkan daftar voucher toko & status masa berlaku;
+
+|Pemilik Toko (Penjual)|
+if (Pilih aksi?) then (Tambah / Ubah Voucher)
+  :Mengisi kode unik, tipe diskon (persen/nominal),\nnilai, maks. potongan, min. belanja, kuota total,\nkuota per user, tanggal mulai–berakhir, & status aktif;
+  :Menekan "Simpan Voucher";
+  |Sistem (Laravel)|
+  :Cek otorisasi VoucherPolicy & validasi via VoucherRequest\n(kode unik uppercase, tanggal akhir > mulai,\npersentase 1-100);
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error validasi;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :INSERT / UPDATE `vouchers` (`scope = store`, `store_id`);
+    |Sistem (Laravel)|
+    :Tampilkan pesan "Voucher toko berhasil disimpan";
+    stop
+  endif
+else (Nonaktifkan / Hapus)
+  :Menekan "Nonaktifkan / Hapus" voucher;
+  |Basis Data (MySQL)|
+  :Cek apakah sudah memiliki riwayat di `voucher_usages`;
+  if (Sudah pernah dipakai?) then (Ya)
+    :Set `is_active = false` / soft delete\n(jaga jejak laporan diskon);
+  else (Belum)
+    :DELETE baris `vouchers`;
+  endif
+  |Sistem (Laravel)|
+  :Tampilkan pesan "Voucher berhasil diperbarui";
+  stop
+endif
+@enduml

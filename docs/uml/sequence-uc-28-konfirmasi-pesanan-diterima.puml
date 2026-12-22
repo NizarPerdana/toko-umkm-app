@@ -1,0 +1,43 @@
+@startuml sequence-uc-28-konfirmasi-pesanan-diterima
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-28: Konfirmasi Pesanan Diterima**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/orders/show)" as View
+control "OrderController" as Ctrl
+control "OrderPolicy" as Policy
+control "OrderWorkflowService" as Wf
+control "WalletService" as Wallet
+database "MySQL InnoDB\n(orders, wallets, transactions)" as DB
+
+Buyer -> Ctrl : POST /orders/{order}/confirm-received
+activate Ctrl
+Ctrl -> Policy : authorize('confirm', order)
+activate Policy
+alt Status saat ini != dikirim
+  Policy --> Ctrl : InvalidState ("Tidak dalam status pengiriman")
+  Ctrl --> View : Redirect back + pesan error
+else Status = dikirim
+  Policy --> Ctrl : Allowed
+  Ctrl -> Wf : completeByBuyer(order)
+  activate Wf
+  Wf -> DB : BEGIN TRANSACTION
+  Wf -> DB : SELECT orders WHERE id=? FOR UPDATE
+  Wf -> DB : UPDATE orders SET status='selesai', completed_at=NOW()
+  Wf -> DB : INSERT INTO order_status_histories ('selesai')
+  Wf -> Wallet : releaseOrderFunds(order) (UC-53)
+  Wallet -> DB : Potong komisi, lepas pending -> available & INSERT wallet_transactions
+  Wf -> DB : COMMIT
+  Wf -> DB : INSERT notification ke Penjual ("Dana masuk saldo")
+  deactivate Wf
+  Ctrl --> View : Redirect back + ajakan "Beri Ulasan Produk" (UC-33)
+  View --> Buyer : Status berubah menjadi Selesai
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

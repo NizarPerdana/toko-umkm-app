@@ -1,0 +1,36 @@
+@startuml activity-uc-13-hitung-ongkir-lokal
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-13: Hitung Ongkir Lokal (Zona & Berat)**
+
+|Sistem (Laravel)|
+start
+:Terima parameter checkout per toko:\n(`origin_city/zone`, `destination_city/zone`,\n`total_weight_gram`, `shipping_service`);
+:Konversi berat ke kilogram dengan pembulatan ke atas\n(`ceil(max(total_weight_gram, 1) / 1000)`);
+
+|Basis Data (MySQL)|
+:Cari tarif pada tabel `shipping_rates`\nberdasarkan asal, tujuan/zona, dan layanan kurir;
+
+|Sistem (Laravel)|
+if (Tarif spesifik asal-tujuan ditemukan?) then (Ya)
+  :Gunakan `rate_per_kg` & estimasi hari dari rute tersebut;
+else (Tidak)
+  |Basis Data (MySQL)|
+  :Ambil tarif fallback default dari tabel `settings`;
+  |Sistem (Laravel)|
+  :Gunakan tarif default per kg platform;
+endif
+
+:Hitung `shipping_cost = weight_kg * rate_per_kg`;
+:Kembalikan rincian (`service_name`, `weight_kg`,\n`rate_per_kg`, `shipping_cost`, `etd_days`)\nke proses Checkout (UC-12);
+stop
+@enduml

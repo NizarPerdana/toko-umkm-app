@@ -1,0 +1,39 @@
+@startuml sequence-lap-03-laporan-produk-terlaris-slow
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-03: Laporan Produk Terlaris & Kurang Laku**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View +\nChart.js" as View
+control "SellerReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(products, variants, order_items, orders)" as DB
+
+Seller -> Ctrl : GET /seller/reports/products?from=&to=&category=&sort_by=
+activate Ctrl
+Ctrl -> Svc : getProductPerformanceReport(store.id, filter)
+activate Svc
+Svc -> DB : LEFT JOIN products/variants -> order_items -> orders (selesai)\nHitung qty terjual, omzet, % kontribusi, fast/slow/unsold
+DB --> Svc : Daftar peringkat produk
+Svc --> Ctrl : Dataset performa produk + Top 10 series
+deactivate Svc
+Ctrl --> View : Render tabel peringkat & Horizontal Bar Chart Top 10 (EXP-03)
+
+alt Ekspor = PDF
+  Seller -> Ctrl : GET /seller/reports/products/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Seller : Download PDF
+else Ekspor = Excel (.xlsx)
+  Seller -> Ctrl : GET /seller/reports/products/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Seller : Download .xlsx
+else Selesai
+  View --> Seller : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

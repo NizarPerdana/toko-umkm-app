@@ -1,0 +1,54 @@
+@startuml sequence-uc-55-ajukan-pencairan-dana
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-55: Ajukan Pencairan Dana (Withdrawal)**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/wallet/withdraw)" as View
+control "SellerWithdrawal\nController" as Ctrl
+control "WalletService" as Svc
+entity "StoreBankAccount /\nSetting / Withdrawal" as Model
+database "MySQL InnoDB" as DB
+
+Seller -> Ctrl : GET /seller/withdrawals/create
+activate Ctrl
+Ctrl -> Model : Ambil daftar rekening toko & min_withdrawal_amount
+Model -> DB : SELECT store_bank_accounts & settings
+DB --> Model : Data rekening & batas minimal
+
+alt Toko belum memiliki rekening bank
+  Ctrl --> View : Redirect /seller/bank-accounts (UC-38)
+  View --> Seller : Arahkan tambah rekening bank terlebih dahulu
+else Rekening tersedia
+  Ctrl --> View : Render form nominal & pilihan rekening
+  deactivate Ctrl
+
+  Seller -> Ctrl : POST /seller/withdrawals (bank_account_id, amount, note?)
+  activate Ctrl
+  Ctrl -> Svc : requestWithdrawal(store, bankAccount, amount, note)
+  activate Svc
+  Svc -> DB : BEGIN TRANSACTION
+  Svc -> DB : SELECT store_wallets WHERE store_id=? FOR UPDATE
+
+  alt amount < minimal pencairan ATAU amount > available_balance (BR-10)
+    Svc -> DB : ROLLBACK
+    Svc --> Ctrl : DomainException("Nominal tidak valid / saldo tidak cukup")
+    Ctrl --> View : Redirect back + pesan error
+  else Saldo mencukupi
+    Svc -> DB : UPDATE store_wallets SET available_balance-=amount, held_withdrawal+=amount
+    Svc -> Model : Withdrawal::create(snapshot rekening, amount, status='pending')
+    Model -> DB : INSERT INTO withdrawals (...)
+    Svc -> DB : INSERT INTO wallet_transactions (type='withdrawal_hold', debit=amount)
+    Svc -> DB : COMMIT
+    Svc -> DB : INSERT notifications pengajuan baru ke Admin Platform
+    Svc --> Ctrl : Withdrawal baru
+    Ctrl --> View : Redirect /seller/wallet + flash "Pengajuan dikirim"
+  end
+  deactivate Svc
+  deactivate Ctrl
+end
+@enduml

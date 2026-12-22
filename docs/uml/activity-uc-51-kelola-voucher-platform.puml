@@ -1,0 +1,53 @@
+@startuml activity-uc-51-kelola-voucher-platform
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-51: Kelola Voucher Platform**
+
+|Admin Platform|
+start
+:Membuka menu "Voucher Platform";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT `vouchers` WHERE `scope = platform` (`store_id IS NULL`)\nbeserta statistik pemakaian;
+|Sistem (Laravel)|
+:Tampilkan daftar voucher lintas toko;
+
+|Admin Platform|
+if (Pilih aksi?) then (Tambah / Ubah Voucher)
+  :Mengisi kode unik, tipe diskon (persen/nominal),\nnilai, maks. potongan, min. belanja, kuota total,\nkuota per user, periode aktif, & status;
+  :Menekan "Simpan Voucher Platform";
+  |Sistem (Laravel)|
+  :Validasi via VoucherRequest\n(kode unik global, batas nilai & periode valid);
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error validasi;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :INSERT / UPDATE `vouchers` (`scope = platform`, `store_id = NULL`);
+    |Sistem (Laravel)|
+    :Tampilkan pesan "Voucher platform berhasil disimpan";
+    stop
+  endif
+else (Nonaktifkan / Hapus)
+  :Menekan "Nonaktifkan / Hapus" voucher;
+  |Basis Data (MySQL)|
+  if (Sudah pernah dipakai di `voucher_usages`?) then (Ya)
+    :Set `is_active = false` / soft delete;
+  else (Belum)
+    :DELETE baris `vouchers`;
+  endif
+  |Sistem (Laravel)|
+  :Tampilkan pesan "Voucher platform diperbarui";
+  stop
+endif
+@enduml

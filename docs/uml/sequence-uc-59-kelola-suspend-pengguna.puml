@@ -1,0 +1,49 @@
+@startuml sequence-uc-59-kelola-suspend-pengguna
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-59: Kelola / Suspend Akun Pengguna**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/users)" as View
+control "AdminUser\nController" as Ctrl
+control "AuditLogService" as Audit
+entity "User\n(Model)" as Model
+database "MySQL InnoDB\n(users, audit_logs)" as DB
+
+Admin -> Ctrl : GET /admin/users?role=&status=&q=
+activate Ctrl
+Ctrl -> Model : filter(params)->withCount('orders')->with('store')->paginate()
+Model -> DB : SELECT users + ringkasan transaksi & toko
+DB --> Model : Paginator users
+Ctrl --> View : Render daftar pengguna
+deactivate Ctrl
+
+alt Tindakan = Suspend Akun
+  Admin -> Ctrl : POST /admin/users/{user}/suspend (suspend_reason)
+  activate Ctrl
+  Ctrl -> Ctrl : Pastikan target bukan akun sendiri / super admin
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : update(status='suspended', suspend_reason)
+  Model -> DB : UPDATE users SET status='suspended', ... WHERE id=?
+  Ctrl -> Audit : record('user.suspended', ...) (UC-60)
+  Audit -> DB : INSERT INTO audit_logs (...)
+  Ctrl -> DB : COMMIT
+  Ctrl --> View : Redirect back + flash "Akun ditangguhkan (login diblokir)"
+  deactivate Ctrl
+else Tindakan = Aktifkan Kembali Akun
+  Admin -> Ctrl : POST /admin/users/{user}/activate
+  activate Ctrl
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : update(status='active', suspend_reason=null)
+  Model -> DB : UPDATE users SET status='active', suspend_reason=NULL WHERE id=?
+  Ctrl -> Audit : record('user.reactivated', ...) (UC-60)
+  Audit -> DB : INSERT INTO audit_logs (...)
+  Ctrl -> DB : COMMIT
+  Ctrl --> View : Redirect back + flash "Akun diaktifkan kembali"
+  deactivate Ctrl
+end
+@enduml

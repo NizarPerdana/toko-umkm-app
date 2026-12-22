@@ -1,0 +1,39 @@
+@startuml sequence-lap-06-laporan-mutasi-stok
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-06: Laporan Mutasi & Riwayat Pergerakan Stok**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/reports/stock-movements)" as View
+control "SellerReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(stock_movements, products, users)" as DB
+
+Seller -> Ctrl : GET /seller/reports/stock-movements?from=&to=&sku=&type=
+activate Ctrl
+Ctrl -> Svc : getStockMovementReport(store.id, filter)
+activate Svc
+Svc -> DB : SELECT stock_movements JOIN products/variants, users\n+ SUM total masuk, keluar, opname
+DB --> Svc : Ringkasan & baris audit kronologis
+Svc --> Ctrl : Dataset mutasi stok
+deactivate Svc
+Ctrl --> View : Render kartu total masuk/keluar/opname & tabel audit
+
+alt Ekspor = PDF
+  Seller -> Ctrl : GET /seller/reports/stock-movements/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Seller : Download PDF
+else Ekspor = Excel (.xlsx)
+  Seller -> Ctrl : GET /seller/reports/stock-movements/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Seller : Download .xlsx
+else Selesai
+  View --> Seller : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

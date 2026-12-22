@@ -1,0 +1,44 @@
+@startuml sequence-uc-08-lihat-detail-produk-varian
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-08: Lihat Detail Produk & Varian**
+
+actor "Pengunjung /\nPembeli" as User
+boundary "Blade View +\nAlpine.js" as View
+control "ProductDetail\nController" as Ctrl
+entity "Product\n(Model)" as Model
+database "MySQL\n(products, variants, images, reviews)" as DB
+
+User -> Ctrl : GET /produk/{slug}
+activate Ctrl
+Ctrl -> Model : where('slug', slug)->with(['store','category','images','variants','visibleReviews'])->first()
+activate Model
+Model -> DB : SELECT produk beserta relasi eager loading
+DB --> Model : Product / null
+Model --> Ctrl : Instance Product / null
+deactivate Model
+
+alt Produk tidak ditemukan / tidak aktif / toko bukan active
+  Ctrl --> View : Render halaman 404 ("Produk tidak tersedia")
+  View --> User : Tampilkan halaman 404
+else Produk & toko aktif
+  Ctrl --> View : Render galeri, deskripsi, berat, profil toko,\nrating, ulasan, & payload JSON varian
+  View --> User : Tampilkan detail produk
+
+  alt Produk memiliki varian
+    User -> View : Klik pilihan varian (ukuran/warna/rasa)
+    View -> View : Alpine.js update harga, harga coret, SKU, & stok dinamis
+  end
+
+  alt Stok varian/produk <= 0
+    View --> User : Tampilkan badge "Stok Habis" & nonaktifkan tombol beli
+  else Stok > 0
+    View --> User : Aktifkan tombol "Tambah ke Keranjang" & "Wishlist"
+  end
+end
+deactivate Ctrl
+@enduml

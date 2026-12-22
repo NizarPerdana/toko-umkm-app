@@ -1,0 +1,40 @@
+@startuml sequence-uc-53-lepas-dana-saldo-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-53: Lepas Dana ke Saldo Toko (Potong Komisi & Catat Mutasi)**
+
+control "OrderWorkflowService /\nAutoComplete / AdminComplaint" as Caller
+control "WalletService" as Svc
+entity "StoreWallet /\nWalletTransaction" as Model
+database "MySQL InnoDB" as DB
+
+Caller -> Svc : releaseOrderFunds(order)
+activate Svc
+Svc -> DB : SELECT * FROM store_wallets WHERE store_id=? FOR UPDATE
+DB --> Svc : Row wallet
+Svc -> Model : Cek idempotensi mutasi 'credit_sale' untuk order_id ini
+Model -> DB : SELECT COUNT(*) FROM wallet_transactions WHERE reference_id=? AND type='credit_sale'
+DB --> Model : count
+
+alt Dana pesanan sudah pernah dilepas (count > 0)
+  Svc --> Caller : return (lewati idempoten, cegah kredit ganda)
+else Belum pernah dilepas
+  Svc -> Svc : gross = subtotal_produk - diskon_toko + ongkir\ncommission = order.commission_amount (BR-08)\nnet = gross - commission
+  Svc -> Model : wallet->decrement('pending_balance', net)\nwallet->increment('available_balance', net)
+  Model -> DB : UPDATE store_wallets SET pending_balance=?, available_balance=? WHERE id=?
+  Svc -> Model : WalletTransaction::create(type='credit_sale', credit=net, ref=invoice)
+  Model -> DB : INSERT INTO wallet_transactions (...)
+
+  alt commission > 0
+    Svc -> Model : WalletTransaction::create(type='commission', debit=commission, ref=invoice)
+    Model -> DB : INSERT INTO wallet_transactions (catatan potongan komisi)
+  end
+
+  Svc --> Caller : return net_amount
+end
+deactivate Svc
+@enduml

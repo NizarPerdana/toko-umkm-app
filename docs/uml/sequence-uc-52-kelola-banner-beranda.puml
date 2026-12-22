@@ -1,0 +1,52 @@
+@startuml sequence-uc-52-kelola-banner-beranda
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-52: Kelola Banner Beranda**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/banners)" as View
+control "AdminBanner\nController" as Ctrl
+control "BannerRequest &\nCache" as Svc
+collections "Laravel Storage\n(public/banners)" as Storage
+entity "Banner\n(Model)" as Model
+database "MySQL\n(banners)" as DB
+
+Admin -> Ctrl : GET /admin/banners
+activate Ctrl
+Ctrl -> Model : orderBy('sort_order')->get()
+Model -> DB : SELECT * FROM banners ORDER BY sort_order
+DB --> Model : Daftar banner
+Ctrl --> View : Render daftar & pratinjau banner
+deactivate Ctrl
+
+alt Aksi = Tambah / Ubah Banner
+  Admin -> Ctrl : POST/PUT /admin/banners (title, url, sort_order, dates, image, is_active)
+  activate Ctrl
+  Ctrl -> Svc : validate(BannerRequest) [gambar jpg/png/webp <= 2 MB, URL valid]
+  alt Validasi gagal
+    Svc --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors
+  else Validasi lolos
+    Ctrl -> Storage : storeAs(uuid, image) & delete lama bila diubah
+    Storage --> Ctrl : image_path
+    Ctrl -> Model : create / update(validated)
+    Model -> DB : INSERT/UPDATE banners (...)
+    Ctrl -> Svc : Cache::forget('home.data')
+    Ctrl --> View : Redirect /admin/banners + flash sukses
+  end
+  deactivate Ctrl
+else Aksi = Hapus Banner
+  Admin -> Ctrl : DELETE /admin/banners/{banner}
+  activate Ctrl
+  Ctrl -> Model : delete()
+  Model -> DB : DELETE FROM banners WHERE id=?
+  Ctrl -> Storage : delete(image_path)
+  Ctrl -> Svc : Cache::forget('home.data')
+  Ctrl --> View : Redirect /admin/banners + flash dihapus
+  deactivate Ctrl
+end
+@enduml

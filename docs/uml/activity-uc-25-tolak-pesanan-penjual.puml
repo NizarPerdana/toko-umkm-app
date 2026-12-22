@@ -1,0 +1,48 @@
+@startuml activity-uc-25-tolak-pesanan-penjual
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-25: Tolak Pesanan (Sebelum Dikirim)**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka detail pesanan berstatus `diproses` / `dikemas`;
+:Menekan tombol "Tolak Pesanan";
+
+|Sistem (Laravel)|
+:Tampilkan form alasan penolakan wajib\n(mis. stok fisik rusak/habis, kendala operasional);
+
+|Pemilik Toko (Penjual)|
+:Mengisi alasan penolakan & mengonfirmasi;
+
+|Sistem (Laravel)|
+:Cek otorisasi OrderPolicy & validasi alasan tidak kosong;
+if (Status pesanan belum `dikirim`?) then (Tidak)
+  :Tolak aksi "Pesanan yang sudah dikirim tidak dapat ditolak";
+  stop
+else (Ya)
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :Lock baris `orders` (`lockForUpdate()`);
+  :UPDATE `orders` SET `status = dibatalkan`,\n`cancelled_by = seller`, `cancel_reason`;
+  :INSERT `order_status_histories`;
+  |Sistem (Laravel)|
+  :Kembalikan stok otomatis & catat `stock_movements` (UC-46);
+  |Basis Data (MySQL)|
+  :INSERT antrean `refunds` (`status = pending`)\nuntuk dikembalikan ke pembeli (UC-20);
+  :COMMIT transaksi;
+  |Sistem (Laravel)|
+  :Kirim notifikasi penolakan + info refund ke Pembeli\ndan notifikasi antrean refund ke Admin Platform;
+  |Pemilik Toko (Penjual)|
+  :Melihat status pesanan berubah menjadi Dibatalkan;
+  stop
+endif
+@enduml

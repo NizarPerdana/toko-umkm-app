@@ -1,0 +1,66 @@
+@startuml sequence-uc-12-checkout-order-splitting
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-12: Checkout (Order Splitting per Toko)**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/checkout)" as View
+control "CheckoutController" as Ctrl
+control "CheckoutRequest" as Req
+control "CheckoutService" as Svc
+control "ShippingService &\nVoucherService" as SubSvc
+control "InventoryService" as Inv
+database "MySQL InnoDB\n(order_groups, orders, payments)" as DB
+
+Buyer -> Ctrl : GET /checkout
+activate Ctrl
+Ctrl -> Svc : prepareSummary(user)
+activate Svc
+Svc -> DB : SELECT cart_items (is_selected=1) & user_addresses
+DB --> Svc : Item per toko + alamat
+alt Item terpilih kosong atau belum ada alamat
+  Svc --> Ctrl : RedirectError
+  Ctrl --> View : Redirect ke /cart atau /addresses (UC-04)
+else Siap checkout
+  Svc --> Ctrl : Ringkasan per toko
+  Ctrl --> View : Render halaman checkout
+end
+deactivate Svc
+deactivate Ctrl
+
+Buyer -> Ctrl : POST /checkout (address_id, shipping_per_store, vouchers, notes)
+activate Ctrl
+Ctrl -> Req : validate()
+Ctrl -> Svc : process(user, validated)
+activate Svc
+Svc -> DB : BEGIN TRANSACTION
+Svc -> DB : SELECT products/variants FOR UPDATE (lockForUpdate)
+
+alt Ada toko tidak aktif / produk nonaktif / stok kurang
+  Svc -> DB : ROLLBACK
+  Svc --> Ctrl : CheckoutException (detail item bermasalah)
+  Ctrl --> View : Redirect /cart + pesan error spesifik
+else Seluruh item & stok valid
+  Svc -> SubSvc : Hitung ongkir lokal per toko (UC-13)
+  SubSvc --> Svc : shipping_cost per store
+  Svc -> SubSvc : Validasi & hitung diskon voucher toko/platform (UC-14)
+  SubSvc --> Svc : nominal diskon & voucher_id
+  Svc -> DB : Simpan order_groups & pecah orders + order_items snapshot (UC-15)
+  Svc -> Inv : decrementStock(order) tiap pesanan + catat stock_movements (UC-45)
+  Inv --> Svc : OK
+  Svc -> DB : INSERT voucher_usages (bila ada)
+  Svc -> DB : INSERT payments (status='unpaid', expired_at=+24 jam)
+  Svc -> DB : DELETE cart_items WHERE is_selected = 1
+  Svc -> DB : COMMIT
+  Svc -> DB : INSERT notifications (pembeli & tiap penjual)
+  Svc --> Ctrl : OrderGroup baru
+  Ctrl --> View : Redirect /pembayaran/{group_code} (UC-16)
+  View --> Buyer : Tampilkan tagihan gabungan & rincian per toko
+end
+deactivate Svc
+deactivate Ctrl
+@enduml

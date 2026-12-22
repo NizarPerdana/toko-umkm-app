@@ -1,0 +1,46 @@
+@startuml sequence-uc-31-tanggapi-komplain
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-31: Tanggapi Komplain**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/complaints)" as View
+control "SellerComplaint\nController" as Ctrl
+control "OrderComplaintPolicy &\nResponseRequest" as Guard
+collections "Laravel Storage\n(local/complaints)" as Storage
+entity "OrderComplaint" as Model
+database "MySQL\n(order_complaints, notifications)" as DB
+
+Seller -> Ctrl : GET /seller/complaints/{complaint}
+activate Ctrl
+Ctrl -> Guard : authorize('respond', complaint)
+Ctrl -> DB : SELECT detail komplain, bukti pembeli, & item pesanan
+Ctrl --> View : Render form tanggapan resmi penjual
+deactivate Ctrl
+
+Seller -> Ctrl : POST /seller/complaints/{complaint}/respond\n(seller_response, stance, seller_evidence?)
+activate Ctrl
+Ctrl -> Guard : validate() [tanggapan wajib, file opsional]
+activate Guard
+alt Validasi gagal
+  Guard --> Ctrl : ValidationException
+  Ctrl --> View : Redirect back + pesan error
+else Validasi lolos
+  Guard --> Ctrl : Validated
+  alt Ada foto bukti pendukung
+    Ctrl -> Storage : storeAs(uuid, seller_evidence)
+    Storage --> Ctrl : seller_evidence_path
+  end
+  Ctrl -> Model : update(seller_response, evidence_path, status='waiting_admin', responded_at=now())
+  Model -> DB : UPDATE order_complaints SET ..., status='waiting_admin' WHERE id=?
+  Ctrl -> DB : INSERT notifications ke Pembeli & Admin Platform (UC-32)
+  Ctrl --> View : Redirect /seller/complaints + flash "Menunggu keputusan admin"
+  View --> Seller : Status berubah menjadi Menunggu Keputusan Admin
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

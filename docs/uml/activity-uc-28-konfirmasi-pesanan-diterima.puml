@@ -1,0 +1,43 @@
+@startuml activity-uc-28-konfirmasi-pesanan-diterima
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-28: Konfirmasi Pesanan Diterima**
+
+|Pembeli (Customer)|
+start
+:Menerima paket fisik dari kurir;
+:Membuka detail pesanan berstatus `dikirim`;
+:Menekan tombol "Pesanan Diterima" & mengonfirmasi;
+
+|Sistem (Laravel)|
+:Cek otorisasi OrderPolicy (`user_id` cocok);
+if (Status pesanan saat ini = `dikirim`?) then (Tidak)
+  :Tampilkan error "Pesanan tidak dalam status pengiriman";
+  stop
+else (Ya)
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :Lock baris `orders` (`lockForUpdate()`);
+  :UPDATE `orders` SET `status = selesai`, `completed_at = NOW()`;
+  :INSERT `order_status_histories`;
+  |Sistem (Laravel)|
+  :Panggil `WalletService::releaseOrderFunds()`\n(lepas saldo tertahan ke saldo tersedia & potong komisi — UC-53);
+  |Basis Data (MySQL)|
+  :COMMIT transaksi;
+  |Sistem (Laravel)|
+  :Kirim notifikasi "Pesanan Selesai & Dana Masuk Saldo" ke Penjual;
+  :Arahkan/tampilkan ajakan "Beri Ulasan Produk" (UC-33) ke Pembeli;
+  |Pembeli (Customer)|
+  :Melihat status pesanan menjadi Selesai;
+  stop
+endif
+@enduml

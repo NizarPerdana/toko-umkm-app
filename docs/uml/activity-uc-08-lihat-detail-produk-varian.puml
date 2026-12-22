@@ -1,0 +1,43 @@
+@startuml activity-uc-08-lihat-detail-produk-varian
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-08: Lihat Detail Produk & Varian**
+
+|Pengunjung / Pembeli|
+start
+:Mengakses halaman detail produk (`/produk/{slug}`);
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:Ambil data produk berdasarkan `slug`\nbeserta `store`, `category`, `images`, `variants`,\ndan ulasan terverifikasi yang tayang;
+|Sistem (Laravel)|
+if (Produk ditemukan & status aktif\nserta toko berstatus `active`?) then (Tidak)
+  :Tampilkan halaman 404 / "Produk tidak tersedia";
+  stop
+else (Ya)
+  :Render halaman detail: galeri foto, pilihan varian,\ndeskripsi, berat, estimasi ongkir, profil toko,\nrating rata-rata, dan daftar ulasan;
+  |Pengunjung / Pembeli|
+  if (Produk memiliki varian?) then (Ya)
+    :Memilih varian produk (ukuran/warna/rasa);
+    |Sistem (Laravel)|
+    :Perbarui harga, harga coret, kode SKU,\ndan stok tersedia secara dinamis (Alpine.js);
+    |Pengunjung / Pembeli|
+  endif
+  if (Stok varian/produk > 0?) then (Tidak)
+    :Tampilkan label "Stok Habis"\n& nonaktifkan tombol beli;
+    stop
+  else (Ya)
+    :Menekan "Tambah ke Keranjang" atau "Simpan Wishlist";
+    stop
+  endif
+endif
+@enduml

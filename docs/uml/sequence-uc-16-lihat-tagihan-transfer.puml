@@ -1,0 +1,45 @@
+@startuml sequence-uc-16-lihat-tagihan-transfer
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-16: Lihat Tagihan & Instruksi Transfer Bank**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/payment)" as View
+control "PaymentController" as Ctrl
+control "OrderGroupPolicy" as Policy
+entity "OrderGroup /\nPayment / Setting" as Model
+database "MySQL\n(order_groups, payments, orders, settings)" as DB
+
+Buyer -> Ctrl : GET /pembayaran/{group_code}
+activate Ctrl
+Ctrl -> Policy : authorize('view', orderGroup)
+activate Policy
+alt Bukan milik user yang login
+  Policy --> Ctrl : AuthorizationException (403)
+  Ctrl --> View : Render HTTP 403 Forbidden
+  View --> Buyer : Akses ditolak
+else Milik user yang login
+  Policy --> Ctrl : Allowed
+  Ctrl -> Model : Load order_group, payment, orders per toko, & rekening platform
+  Model -> DB : SELECT payments, orders, settings (bank_accounts)
+  DB --> Model : Data tagihan lengkap
+  Model --> Ctrl : Payload tagihan
+
+  alt Status = unpaid & belum melewati expired_at
+    Ctrl --> View : Render nominal tepat, countdown, rekening tujuan, & form unggah bukti (UC-17)
+  else Status = pending
+    Ctrl --> View : Render badge "Menunggu Verifikasi Admin" & pratinjau bukti
+  else Status = paid
+    Ctrl --> View : Render status "Lunas" & tautan ke daftar pesanan
+  else Status = expired atau ditolak
+    Ctrl --> View : Render alasan penolakan (unggah ulang) atau status "Kedaluwarsa"
+  end
+  View --> Buyer : Tampilkan instruksi pembayaran
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

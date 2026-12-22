@@ -1,0 +1,52 @@
+@startuml sequence-uc-51-kelola-voucher-platform
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-51: Kelola Voucher Platform**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/vouchers)" as View
+control "AdminVoucher\nController" as Ctrl
+control "VoucherRequest" as Req
+entity "Voucher /\nVoucherUsage" as Model
+database "MySQL\n(vouchers, voucher_usages)" as DB
+
+Admin -> Ctrl : GET /admin/vouchers
+activate Ctrl
+Ctrl -> Model : where('scope','platform')->withCount('usages')->paginate()
+Model -> DB : SELECT vouchers WHERE store_id IS NULL
+DB --> Model : Daftar voucher platform
+Ctrl --> View : Render daftar voucher lintas toko
+deactivate Ctrl
+
+alt Aksi = Tambah / Ubah Voucher
+  Admin -> Ctrl : POST/PUT /admin/vouchers (code, type, value, limits, dates, is_active)
+  activate Ctrl
+  Ctrl -> Req : validate() [kode unik global, batas nilai & periode valid]
+  alt Validasi gagal
+    Req --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors
+  else Validasi lolos
+    Ctrl -> Model : create / update (scope='platform', store_id=null)
+    Model -> DB : INSERT/UPDATE vouchers (...)
+    Ctrl --> View : Redirect /admin/vouchers + flash sukses
+  end
+  deactivate Ctrl
+else Aksi = Nonaktifkan / Hapus Voucher
+  Admin -> Ctrl : DELETE /admin/vouchers/{voucher}
+  activate Ctrl
+  Ctrl -> DB : SELECT COUNT(*) FROM voucher_usages WHERE voucher_id=?
+  alt Sudah pernah dipakai
+    Ctrl -> Model : update(is_active=false) + soft delete
+    Model -> DB : UPDATE vouchers SET is_active=0, deleted_at=NOW()
+  else Belum pernah dipakai
+    Ctrl -> Model : delete()
+    Model -> DB : DELETE FROM vouchers WHERE id=?
+  end
+  Ctrl --> View : Redirect /admin/vouchers + flash diperbarui
+  deactivate Ctrl
+end
+@enduml

@@ -1,0 +1,42 @@
+@startuml activity-uc-45-kurangi-stok-atomik
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-45: Kurangi Stok Atomik (Row-Level Locking)**
+
+|Sistem (Laravel)|
+start
+:Menerima panggilan `InventoryService::decrementStock()`\ndari transaksi Checkout (UC-12);
+
+repeat
+  :Ambil item pesanan berikutnya (`product_id` / `variant_id`, `qty`);
+  |Basis Data (MySQL)|
+  :SELECT baris stok dengan `lockForUpdate()`;
+  |Sistem (Laravel)|
+  if (Stok saat ini >= `qty` diminta?) then (Tidak)
+    :Lempar exception `InsufficientStockException`;
+    :Pemicu ROLLBACK transaksi Checkout (cegah overselling);
+    stop
+  else (Ya)
+    :Hitung `stock_after = stock_before - qty`;
+    |Basis Data (MySQL)|
+    :UPDATE kolom `stock = stock_after`\npada `product_variants` / `products`;
+    |Sistem (Laravel)|
+    :Catat mutasi tipe `sale` ke buku besar\n`stock_movements` (UC-49) dengan referensi invoice;
+    if (`stock_after <= low_stock_threshold`?) then (Ya)
+      :Kirim notifikasi "Peringatan Stok Menipis" ke Penjual;
+    endif
+  endif
+repeat while (Masih ada item pesanan lain?) is (Ya) not (Tidak)
+
+:Kembalikan status sukses ke CheckoutService;
+stop
+@enduml

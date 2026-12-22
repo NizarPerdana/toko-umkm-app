@@ -1,0 +1,66 @@
+@startuml activity-uc-11-kelola-keranjang-multi-toko
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-11: Kelola Keranjang Multi-Toko**
+
+|Pembeli (Customer)|
+start
+if (Aksi keranjang?) then (Tambah Item)
+  :Memilih varian (jika ada), kuantitas,\ndan menekan "Tambah ke Keranjang";
+  |Sistem (Laravel)|
+  :Validasi user login & bukan pemilik toko sendiri (BR-03);
+  |Basis Data (MySQL)|
+  :Cek status produk, toko `active`, dan stok terkini;
+  |Sistem (Laravel)|
+  if (Produk valid & stok >= qty diminta?) then (Tidak)
+    :Tampilkan pesan "Stok tidak mencukupi / produk tidak tersedia";
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :Ambil / buat `carts` milik `user_id`;
+    :Cek apakah `(product_id, variant_id)` sudah ada di `cart_items`;
+    if (Sudah ada?) then (Ya)
+      :UPDATE kuantitas (validasi total qty <= stok);
+    else (Tidak)
+      :INSERT baris baru ke `cart_items` (`is_selected = true`);
+    endif
+    |Sistem (Laravel)|
+    :Perbarui badge jumlah item keranjang & tampilkan toast sukses;
+    stop
+  endif
+elseif (Ubah Kuantitas / Centang Item) then
+  :Mengubah qty atau centang pilihan item per toko;
+  |Sistem (Laravel)|
+  :Validasi kepemilikan item & qty >= min_order dan <= stok;
+  |Basis Data (MySQL)|
+  :UPDATE `cart_items` (`quantity`, `is_selected`);
+  |Sistem (Laravel)|
+  :Hitung ulang subtotal per toko & total terpilih;
+  stop
+elseif (Hapus Item) then
+  :Menekan ikon hapus pada item keranjang;
+  |Basis Data (MySQL)|
+  :DELETE baris dari `cart_items`;
+  |Sistem (Laravel)|
+  :Perbarui tampilan keranjang terkelompok per toko;
+  stop
+else (Lihat Halaman Keranjang)
+  :Membuka halaman Keranjang Belanja;
+  |Basis Data (MySQL)|
+  :SELECT `cart_items` JOIN produk, varian, toko\ndikelompokkan berdasarkan `store_id`;
+  |Sistem (Laravel)|
+  :Tampilkan daftar item per toko dengan peringatan\njika ada perubahan harga atau stok berkurang;
+  |Pembeli (Customer)|
+  :Memilih item lalu menekan "Lanjut ke Checkout" (UC-12);
+  stop
+endif
+@enduml

@@ -1,0 +1,50 @@
+@startuml activity-uc-52-kelola-banner-beranda
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-52: Kelola Banner Beranda**
+
+|Admin Platform|
+start
+:Membuka menu "Manajemen Banner Beranda";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT daftar `banners` terurut berdasarkan `sort_order`;
+|Sistem (Laravel)|
+:Tampilkan daftar banner beserta pratinjau & periode aktif;
+
+|Admin Platform|
+if (Pilih aksi?) then (Tambah / Ubah Banner)
+  :Mengisi judul, URL tautan tujuan, urutan tampil,\ntanggal mulai–berakhir, status aktif, & unggah gambar banner;
+  :Menekan "Simpan Banner";
+  |Sistem (Laravel)|
+  :Validasi via BannerRequest\n(gambar jpg/png/webp maks. 2 MB, URL valid);
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error validasi;
+    stop
+  else (Ya)
+    :Simpan gambar banner baru (UUID) di Storage\n(hapus gambar lama jika diubah);
+    |Basis Data (MySQL)|
+    :INSERT / UPDATE tabel `banners`;
+    |Sistem (Laravel)|
+    :Bersihkan cache beranda & tampilkan pesan sukses;
+    stop
+  endif
+else (Hapus Banner)
+  :Menekan "Hapus" & mengonfirmasi;
+  |Basis Data (MySQL)|
+  :DELETE baris `banners`;
+  |Sistem (Laravel)|
+  :Hapus berkas gambar dari Storage & bersihkan cache beranda;
+  stop
+endif
+@enduml

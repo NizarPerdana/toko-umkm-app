@@ -1,0 +1,39 @@
+@startuml sequence-uc-23-unduh-cetak-invoice-pdf
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-23: Unduh / Cetak Invoice (PDF)**
+
+actor "Pembeli / Penjual /\nAdmin" as User
+boundary "Browser /\nPDF Viewer" as View
+control "OrderDocument\nController" as Ctrl
+control "OrderPolicy" as Policy
+entity "Order / Setting" as Model
+control "DomPDF\n(barryvdh/laravel-dompdf)" as Pdf
+database "MySQL\n(orders, order_items, payments, stores)" as DB
+
+User -> Ctrl : GET /orders/{order}/invoice-pdf
+activate Ctrl
+Ctrl -> Policy : authorize('view', order)
+activate Policy
+alt Otorisasi ditolak
+  Policy --> Ctrl : 403 Forbidden
+  Ctrl --> View : Render HTTP 403 Forbidden
+else Otorisasi valid
+  Policy --> Ctrl : Allowed
+  Ctrl -> Model : Load snapshot orders, order_items, payment, store, settings
+  Model -> DB : SELECT data invoice lengkap
+  DB --> Model : Data snapshot
+  Ctrl -> Pdf : Pdf::loadView('pdf.invoice', data)
+  activate Pdf
+  Pdf --> Ctrl : Instance PDF binary
+  deactivate Pdf
+  Ctrl --> View : Stream/Download "Invoice-{invoice_no}.pdf"
+  View --> User : Tampilkan / simpan dokumen Invoice PDF
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

@@ -1,0 +1,49 @@
+@startuml sequence-uc-33-beri-rating-ulasan
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-33: Beri Rating & Ulasan Produk (Pesanan Selesai)**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/reviews)" as View
+control "ReviewController" as Ctrl
+control "ReviewRequest &\nBR-11 Check" as Guard
+collections "Laravel Storage\n(public/reviews)" as Storage
+entity "ProductReview /\nProduct / Store" as Model
+database "MySQL InnoDB" as DB
+
+Buyer -> Ctrl : POST /order-items/{item}/reviews (rating, comment, photo?)
+activate Ctrl
+Ctrl -> Guard : Cek kepemilikan, status order=selesai,\ndan belum pernah diulas per order_item_id (BR-11)
+activate Guard
+alt Tidak memenuhi syarat ulasan
+  Guard --> Ctrl : Denied ("Item tidak dapat diulas")
+  Ctrl --> View : Redirect back + pesan error
+else Memenuhi syarat
+  Ctrl -> Guard : validate() [rating 1..5, foto jpg/png/webp maks 2 MB]
+  alt Validasi gagal
+    Guard --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors
+  else Validasi lolos
+    alt Ada foto ulasan opsional
+      Ctrl -> Storage : storeAs(uuid, photo)
+      Storage --> Ctrl : photo_path
+    end
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> Model : ProductReview::create(order_item_id, rating, comment, photo_path, is_visible=true)
+    Model -> DB : INSERT INTO product_reviews (...)
+    Ctrl -> Model : Hitung ulang avg_rating & reviews_count pada products & stores
+    Model -> DB : UPDATE products SET avg_rating=?, reviews_count=?
+    Model -> DB : UPDATE stores SET avg_rating=?, reviews_count=?
+    Ctrl -> DB : COMMIT
+    Ctrl -> DB : INSERT notification ulasan baru ke Penjual
+    Ctrl --> View : Redirect back + flash "Terima kasih atas ulasan Anda"
+    View --> Buyer : Ulasan tampil di halaman produk
+  end
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

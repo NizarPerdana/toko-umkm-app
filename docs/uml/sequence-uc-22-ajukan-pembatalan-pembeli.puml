@@ -1,0 +1,50 @@
+@startuml sequence-uc-22-ajukan-pembatalan-pembeli
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-22: Ajukan Pembatalan Pesanan (Sebelum Dikemas)**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/orders/show)" as View
+control "OrderController" as Ctrl
+control "OrderPolicy" as Policy
+control "OrderWorkflowService" as Wf
+control "InventoryService" as Inv
+database "MySQL InnoDB\n(orders, histories, refunds)" as DB
+
+Buyer -> Ctrl : POST /orders/{order}/cancel (cancel_reason)
+activate Ctrl
+Ctrl -> Policy : authorize('cancel', order)
+activate Policy
+alt Status sudah dikemas / dikirim / selesai (BR-12)
+  Policy --> Ctrl : Denied ("Sudah dikemas, tidak dapat dibatalkan")
+  Ctrl --> View : Redirect back + pesan error
+else Status menunggu_pembayaran atau diproses
+  Policy --> Ctrl : Allowed
+  Ctrl -> Wf : cancelByBuyer(order, reason)
+  activate Wf
+  Wf -> DB : BEGIN TRANSACTION
+  Wf -> DB : SELECT orders WHERE id=? FOR UPDATE
+  Wf -> DB : UPDATE orders SET status='dibatalkan', cancelled_by='buyer', cancel_reason=?
+  Wf -> DB : INSERT INTO order_status_histories
+  Wf -> Inv : restoreStock(order) (UC-46)
+  Inv -> DB : Kembalikan stok & INSERT stock_movements
+
+  alt Pesanan sudah terlanjur dibayar (status sebelumnya diproses)
+    Wf -> DB : INSERT INTO refunds (order_id, amount, status='pending')
+    Wf -> DB : COMMIT
+    Wf -> DB : INSERT notifications (Admin: proses refund UC-20, Penjual: batal)
+  else Belum dibayar
+    Wf -> DB : COMMIT
+    Wf -> DB : INSERT notification ke Penjual
+  end
+  deactivate Wf
+  Ctrl --> View : Redirect back + flash "Pesanan berhasil dibatalkan"
+  View --> Buyer : Tampilkan status Dibatalkan
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

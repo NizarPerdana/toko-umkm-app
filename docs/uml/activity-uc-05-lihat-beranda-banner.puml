@@ -1,0 +1,45 @@
+@startuml activity-uc-05-lihat-beranda-banner
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-05: Lihat Beranda & Banner Promosi**
+
+|Pengunjung / Pembeli|
+start
+:Mengakses URL utama TokoKita (`GET /`);
+
+|Sistem (Laravel)|
+:Periksa cache ringan beranda (opsional);
+|Basis Data (MySQL)|
+:Ambil banner aktif sesuai periode tanggal\n(`banners` WHERE is_active = true);
+:Ambil daftar kategori global induk aktif (`categories`);
+:Ambil produk terbaru dari toko `active`\ndengan eager loading `images` & `store`;
+:Ambil produk terlaris (berdasarkan jumlah terjual);
+:Ambil daftar toko UMKM unggulan (`status = active`);
+
+|Sistem (Laravel)|
+if (Pengguna sedang login?) then (Ya)
+  :Hitung jumlah item keranjang & notifikasi belum dibaca;
+else (Tidak)
+  :Siapkan navigasi tamu (Login / Daftar);
+endif
+:Render halaman Blade Beranda lengkap\ndengan carousel banner & kartu produk;
+
+|Pengunjung / Pembeli|
+:Melihat banner promosi, kategori, dan produk;
+if (Pilih interaksi lanjutan?) then (Klik Banner)
+  :Navigasi ke URL tautan promosi banner;
+elseif (Klik Kategori / Produk / Toko) then
+  :Navigasi ke halaman katalog / detail produk / profil toko;
+else (Selesai)
+endif
+stop
+@enduml

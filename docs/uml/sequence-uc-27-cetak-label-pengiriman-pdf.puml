@@ -1,0 +1,39 @@
+@startuml sequence-uc-27-cetak-label-pengiriman-pdf
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-27: Cetak Label Pengiriman (PDF)**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Browser /\nPDF Viewer" as View
+control "OrderDocument\nController" as Ctrl
+control "OrderPolicy" as Policy
+entity "Order" as Model
+control "DomPDF\n(barryvdh/laravel-dompdf)" as Pdf
+database "MySQL\n(orders, order_items, stores)" as DB
+
+Seller -> Ctrl : GET /seller/orders/{order}/label-pdf
+activate Ctrl
+Ctrl -> Policy : authorize('manage', order)
+activate Policy
+alt Bukan pemilik toko terkait
+  Policy --> Ctrl : 403 Forbidden
+  Ctrl --> View : Render HTTP 403 Forbidden
+else Akses valid
+  Policy --> Ctrl : Allowed
+  Ctrl -> Model : Load snapshot alamat penerima, toko pengirim,\nberat total, kurir, resi, & daftar item
+  Model -> DB : SELECT orders JOIN stores, order_items
+  DB --> Model : Data label pengiriman
+  Ctrl -> Pdf : Pdf::loadView('pdf.shipping-label', data)->setPaper('a6')
+  activate Pdf
+  Pdf --> Ctrl : Instance PDF ukuran A6/thermal
+  deactivate Pdf
+  Ctrl --> View : Stream PDF "Label-{invoice_no}.pdf"
+  View --> Seller : Tampilkan / cetak label untuk ditempel ke paket
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

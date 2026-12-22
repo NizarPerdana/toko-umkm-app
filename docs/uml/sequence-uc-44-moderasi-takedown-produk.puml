@@ -1,0 +1,51 @@
+@startuml sequence-uc-44-moderasi-takedown-produk
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-44: Moderasi / Takedown Produk**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/products)" as View
+control "AdminProduct\nController" as Ctrl
+control "AuditLogService" as Audit
+entity "Product\n(Model)" as Model
+database "MySQL InnoDB" as DB
+
+Admin -> Ctrl : GET /admin/products?store=&category=&status=
+activate Ctrl
+Ctrl -> Model : Query products lintas toko + pagination
+Model -> DB : SELECT products JOIN stores, categories
+DB --> Model : Paginator produk
+Ctrl --> View : Render daftar moderasi produk
+deactivate Ctrl
+
+Admin -> Ctrl : POST /admin/products/{product}/moderate (action, moderation_note?)
+activate Ctrl
+alt action = takedown
+  alt Alasan pelanggaran kosong
+    Ctrl --> View : Redirect back + error "Alasan wajib diisi"
+  else Alasan terisi
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> Model : update(status='takedown', moderation_note, moderated_by, moderated_at=now())
+    Model -> DB : UPDATE products SET status='takedown', ... WHERE id=?
+    Ctrl -> Audit : record('product.takedown', ...) (UC-60)
+    Audit -> DB : INSERT INTO audit_logs (...)
+    Ctrl -> DB : COMMIT
+    Ctrl -> DB : INSERT notification takedown + alasan ke Penjual
+    Ctrl --> View : Redirect back + flash "Produk diturunkan"
+  end
+else action = restore (Pulihkan)
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : update(status='active', moderation_note=null, moderated_by)
+  Model -> DB : UPDATE products SET status='active', ... WHERE id=?
+  Ctrl -> Audit : record('product.restored', ...) (UC-60)
+  Audit -> DB : INSERT INTO audit_logs (...)
+  Ctrl -> DB : COMMIT
+  Ctrl -> DB : INSERT notification pemulihan ke Penjual
+  Ctrl --> View : Redirect back + flash "Produk dipulihkan"
+end
+deactivate Ctrl
+@enduml

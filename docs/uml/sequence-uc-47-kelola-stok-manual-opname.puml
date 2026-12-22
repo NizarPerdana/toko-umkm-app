@@ -1,0 +1,47 @@
+@startuml sequence-uc-47-kelola-stok-manual-opname
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-47: Kelola Stok Masuk, Rusak & Stock Opname**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/inventory)" as View
+control "SellerInventory\nController" as Ctrl
+control "InventoryPolicy &\nStockAdjustRequest" as Guard
+control "InventoryService" as Svc
+database "MySQL InnoDB\n(products, variants, stock_movements)" as DB
+
+Seller -> Ctrl : POST /seller/inventory/adjust (item, type, qty, reason)
+activate Ctrl
+Ctrl -> Guard : authorize('manageStore') & validate() [qty numerik, reason wajib]
+activate Guard
+alt Validasi gagal
+  Guard --> Ctrl : ValidationException
+  Ctrl --> View : Redirect back + pesan error
+else Validasi lolos
+  Guard --> Ctrl : Validated
+  Ctrl -> Svc : adjustManual(user, item, type, qty, reason)
+  activate Svc
+  Svc -> DB : BEGIN TRANSACTION
+  Svc -> DB : SELECT stock FOR UPDATE (lockForUpdate)
+  Svc -> Svc : Hitung delta & stockAfter (in / out / opname)
+
+  alt stockAfter < 0
+    Svc -> DB : ROLLBACK
+    Svc --> Ctrl : DomainException("Stok akhir tidak boleh negatif")
+    Ctrl --> View : Redirect back + error stok negatif
+  else stockAfter >= 0
+    Svc -> DB : UPDATE products/product_variants SET stock = stockAfter
+    Svc -> DB : INSERT INTO stock_movements (type, qty_change, stock_before, stock_after, reason, created_by)
+    Svc -> DB : COMMIT
+    Svc --> Ctrl : OK
+    Ctrl --> View : Redirect back + flash "Penyesuaian stok disimpan"
+  end
+  deactivate Svc
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

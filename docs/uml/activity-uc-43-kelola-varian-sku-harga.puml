@@ -1,0 +1,63 @@
+@startuml activity-uc-43-kelola-varian-sku-harga
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-43: Kelola Varian (SKU), Harga Modal & Status**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka detail edit produk -> tab "Varian & Harga";
+
+|Sistem (Laravel)|
+:Cek otorisasi ProductPolicy;
+|Basis Data (MySQL)|
+:SELECT daftar varian pada tabel `product_variants`;
+|Sistem (Laravel)|
+:Tampilkan daftar varian beserta SKU, harga jual,\nharga modal, berat, stok, & status aktif;
+
+|Pemilik Toko (Penjual)|
+if (Pilih aksi?) then (Tambah / Ubah Varian)
+  :Mengisi nama varian (mis. "Merah - L"), kode SKU unik,\nharga jual, harga coret (opsional), harga modal (opsional),\nberat (gram), batas stok min., & status aktif;
+  :Menekan "Simpan Varian";
+  |Sistem (Laravel)|
+  :Validasi via VariantRequest\n(SKU unik dalam platform/toko, harga > 0, berat > 0);
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error validasi;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :Mulai `DB::transaction()`;
+    if (Varian baru dengan stok awal > 0?) then (Ya)
+      :INSERT `product_variants` (stok awal);
+      :INSERT catatan awal ke `stock_movements` (tipe `in`);
+    else (Ubah varian)
+      :UPDATE `product_variants` (tanpa menimpa riwayat stok langsung);
+    endif
+    :Sinkronisasi flag `has_variants` & rentang harga di `products`;
+    :COMMIT transaksi;
+    |Sistem (Laravel)|
+    :Tampilkan pesan "Varian produk berhasil disimpan";
+    stop
+  endif
+else (Nonaktifkan / Hapus Varian)
+  :Menekan "Nonaktifkan / Hapus" varian;
+  |Basis Data (MySQL)|
+  :Cek keterkaitan dengan `order_items` (BR-06);
+  if (Pernah ditransaksikan?) then (Ya)
+    :Soft delete / set `is_active = false`;
+  else (Belum)
+    :DELETE varian dari `product_variants`;
+  endif
+  |Sistem (Laravel)|
+  :Tampilkan pesan "Varian berhasil diperbarui";
+  stop
+endif
+@enduml

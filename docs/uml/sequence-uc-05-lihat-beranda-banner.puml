@@ -1,0 +1,56 @@
+@startuml sequence-uc-05-lihat-beranda-banner
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-05: Lihat Beranda & Banner Promosi**
+
+actor "Pengunjung /\nPembeli" as User
+boundary "Blade View\n(storefront/home)" as View
+control "HomeController" as Ctrl
+control "Cache Store" as Cache
+entity "Banner / Category /\nProduct / Store" as Model
+database "MySQL\n(InnoDB)" as DB
+
+User -> Ctrl : GET /
+activate Ctrl
+Ctrl -> Cache : remember('home.data', ttl, closure)
+activate Cache
+alt Cache miss
+  Cache -> Model : Query banner aktif sesuai periode tanggal
+  Model -> DB : SELECT * FROM banners WHERE is_active=1 AND NOW() BETWEEN start AND end
+  DB --> Model : Banners
+  Cache -> Model : Query kategori global induk aktif
+  Model -> DB : SELECT * FROM categories WHERE parent_id IS NULL AND is_active=1
+  DB --> Model : Categories
+  Cache -> Model : Query produk terbaru & terlaris (toko active, with images & store)
+  Model -> DB : SELECT products + eager load images, store
+  DB --> Model : Products
+  Cache -> Model : Query toko UMKM unggulan (status='active')
+  Model -> DB : SELECT * FROM stores WHERE status='active' LIMIT 8
+  DB --> Model : Stores
+end
+Cache --> Ctrl : Payload data beranda
+deactivate Cache
+
+alt Pengguna sedang login
+  Ctrl -> DB : Hitung cart_items & unread notifications user_id
+  DB --> Ctrl : cartCount, unreadNotifCount
+else Pengguna tamu (Guest)
+  Ctrl -> Ctrl : Siapkan menu navigasi Login / Daftar
+end
+
+Ctrl --> View : Render home.blade.php dengan carousel & kartu produk
+deactivate Ctrl
+View --> User : Tampilkan halaman beranda
+
+alt Interaksi lanjutan = Klik Banner
+  User -> View : Klik banner promosi -> navigasi URL tautan
+else Klik Kategori / Produk / Toko
+  User -> View : Navigasi ke katalog / detail produk / profil toko
+else Selesai
+  User -> View : Tetap di halaman beranda
+end
+@enduml

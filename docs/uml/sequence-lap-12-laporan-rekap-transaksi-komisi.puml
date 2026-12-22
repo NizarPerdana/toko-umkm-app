@@ -1,0 +1,40 @@
+@startuml sequence-lap-12-laporan-rekap-transaksi-komisi
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-12: Laporan Rekap Transaksi, Pembayaran & Komisi**
+
+actor "Admin Platform" as Admin
+boundary "Blade View +\nChart.js" as View
+control "AdminReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(order_groups, payments, orders, stores)" as DB
+
+Admin -> Ctrl : GET /admin/reports/commissions?from=&to=&store_id=&status=
+activate Ctrl
+Ctrl -> Svc : getPlatformCommissionReport(filter)
+activate Svc
+Svc -> DB : Query order_groups, payments, orders, stores
+Svc -> DB : Hitung total tagihan, lunas, distribusi status bayar,\n& komisi platform per bulan/toko
+DB --> Svc : Dataset transaksi & komisi
+Svc --> Ctrl : DTO komisi platform
+deactivate Svc
+Ctrl --> View : Render kartu ringkasan, tabel rekap, Bar Chart komisi,\n& Pie Chart status pembayaran (EXP-03)
+
+alt Ekspor = PDF
+  Admin -> Ctrl : GET /admin/reports/commissions/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Admin : Download PDF
+else Ekspor = Excel (.xlsx)
+  Admin -> Ctrl : GET /admin/reports/commissions/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Admin : Download .xlsx
+else Selesai
+  View --> Admin : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

@@ -1,0 +1,45 @@
+@startuml activity-uc-06-cari-produk-toko
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-06: Cari Produk & Toko**
+
+|Pengunjung / Pembeli|
+start
+:Memasukkan kata kunci di bilah pencarian\ndan menekan Enter / tombol "Cari";
+
+|Sistem (Laravel)|
+:Sanitasi & trim kata kunci pencarian;
+if (Kata kunci kosong?) then (Ya)
+  :Redirect ke halaman katalog semua produk aktif;
+  stop
+else (Tidak)
+  :Tentukan tab pencarian (default: Produk, opsi: Toko);
+  |Basis Data (MySQL)|
+  if (Tab = Produk?) then (Ya)
+    :SELECT produk aktif dari toko `active`\nWHERE nama/deskripsi/SKU LIKE %keyword%\n(with `store`, `category`, `primaryImage`);
+    :Terapkan pagination (mis. 16 item/halaman);
+  else (Toko)
+    :SELECT toko `status = active`\nWHERE nama/kota/deskripsi LIKE %keyword%;
+    :Hitung jumlah produk aktif & rata-rata rating toko;
+    :Terapkan pagination;
+  endif
+  |Sistem (Laravel)|
+  if (Data hasil ditemukan?) then (Tidak)
+    :Tampilkan state kosong dengan saran\nubah kata kunci & tautan kategori populer;
+  else (Ya)
+    :Tampilkan daftar hasil pencarian beserta jumlah hasil\ndan panel filter lanjutan (UC-07);
+  endif
+  |Pengunjung / Pembeli|
+  :Meninjau hasil pencarian;
+  stop
+endif
+@enduml

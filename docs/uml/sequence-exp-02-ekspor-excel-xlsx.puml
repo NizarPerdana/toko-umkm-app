@@ -1,0 +1,42 @@
+@startuml sequence-exp-02-ekspor-excel-xlsx
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — EXP-02: Ekspor Excel .xlsx (Maatwebsite/Excel)**
+
+actor "Pengguna\n(Penjual / Admin)" as User
+boundary "Browser /\nSpreadsheet" as View
+control "ReportExport\nController" as Ctrl
+control "Policy &\nFilterRequest" as Guard
+control "ReportService" as Svc
+control "BaseReportExport\n(Maatwebsite/Excel)" as Excel
+database "MySQL InnoDB" as DB
+
+User -> Ctrl : GET /{role}/reports/{slug}/export-excel?filter...
+activate Ctrl
+Ctrl -> Guard : Verifikasi otorisasi peran, store_id, & parameter filter
+Guard --> Ctrl : Validated
+Ctrl -> Svc : getDataset(slug, filter)
+activate Svc
+Svc -> DB : Eksekusi query agregasi SQL
+DB --> Svc : Collection data
+Svc --> Ctrl : Dataset laporan
+deactivate Svc
+
+alt Data laporan kosong
+  Ctrl --> View : Redirect back + peringatan "Tidak ada data untuk diekspor"
+  View --> User : Tampilkan pesan kosong
+else Data tersedia
+  Ctrl -> Excel : new ConcreteReportExport(dataset, meta)
+  activate Excel
+  Excel -> Excel : Terapkan Headings, Styles, AutoSize,\nformat Rupiah/Tanggal, & baris TOTAL
+  Excel --> Ctrl : Excel::download("{nama-laporan}-{periode}.xlsx")
+  deactivate Excel
+  Ctrl --> View : HTTP Binary Download .xlsx
+  View --> User : Simpan & olah di Excel / Calc
+end
+deactivate Ctrl
+@enduml

@@ -1,0 +1,44 @@
+@startuml sequence-uc-07-filter-urutkan-produk
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-07: Filter & Urutkan Produk**
+
+actor "Pengunjung /\nPembeli" as User
+boundary "Blade View\n(storefront/catalog)" as View
+control "CatalogController" as Ctrl
+control "ProductFilterRequest" as Req
+entity "Product\n(Model)" as Model
+database "MySQL\n(products, categories, stores)" as DB
+
+User -> Ctrl : GET /katalog?category=&min_price=&max_price=&city=&rating=&in_stock=&sort=
+activate Ctrl
+Ctrl -> Req : validate() [numeric, whitelist sort]
+activate Req
+Req --> Ctrl : Parameter tervalidasi
+deactivate Req
+
+alt min_price > max_price
+  Ctrl --> View : Redirect back + peringatan rentang harga tidak valid
+  View --> User : Tampilkan error rentang harga
+else Parameter filter valid
+  Ctrl -> Model : Bangun query Eloquent dinamis\n(scope activeProduct, activeStore, filter, orderBy)
+  activate Model
+  Model -> DB : SELECT products (gunakan indeks kategori/harga/rating)\nLIMIT 16 OFFSET ?
+  DB --> Model : Baris produk + total count
+  Model --> Ctrl : LengthAwarePaginator->withQueryString()
+  deactivate Model
+
+  alt Produk ditemukan
+    Ctrl --> View : Render grid produk + badge filter aktif + tombol Reset
+    View --> User : Tampilkan hasil terfilter & terurut
+  else Tidak ada produk cocok
+    Ctrl --> View : Render pesan "Tidak ada produk yang cocok" + Reset Filter
+    View --> User : Tampilkan opsi reset filter
+  end
+end
+deactivate Ctrl
+@enduml

@@ -1,0 +1,39 @@
+@startuml activity-lap-03-laporan-produk-terlaris-slow
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — LAP-03: Laporan Produk Terlaris & Kurang Laku**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Laporan Produk (Fast/Slow-Moving)";
+:Memilih rentang tanggal, kategori (opsional),\ndan kriteria urutan (Qty Terjual / Kontribusi Omzet);
+
+|Sistem (Laravel)|
+:Validasi filter & scope `store_id` milik penjual;
+:Panggil `ReportService::getProductPerformanceReport(store_id, filter)`;
+
+|Basis Data (MySQL)|
+:LEFT JOIN `products`/`product_variants` dengan `order_items`\n& `orders` (`status = selesai`) dalam rentang tanggal;
+:Hitung total qty terjual, omzet produk, % kontribusi,\ndan klasifikasi (`fast-moving` / `slow-moving` / `belum terjual`);
+
+|Sistem (Laravel)|
+:Tampilkan tabel peringkat produk lengkap\ndan Horizontal Bar Chart Top 10 produk terlaris (EXP-03);
+
+|Pemilik Toko (Penjual)|
+if (Ingin ekspor laporan?) then (PDF)
+  :Menekan "Ekspor PDF" -> **EXP-01**;
+elseif (Excel .xlsx) then
+  :Menekan "Ekspor Excel" -> **EXP-02**;
+else (Selesai)
+endif
+stop
+@enduml

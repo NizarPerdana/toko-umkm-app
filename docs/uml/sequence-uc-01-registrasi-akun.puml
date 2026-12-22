@@ -1,0 +1,61 @@
+@startuml sequence-uc-01-registrasi-akun
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam SequenceMessageAlign center
+
+title **Sequence Diagram — UC-01: Registrasi Akun**
+
+actor "Pengunjung\n(Guest)" as Guest
+boundary "Blade View\n(auth/register)" as View
+control "RegisteredUser\nController" as Ctrl
+control "RegisterRequest" as Req
+entity "User\n(Model)" as Model
+database "MySQL\n(users, notifications)" as DB
+
+Guest -> View : Buka halaman /register
+activate View
+View --> Guest : Tampilkan form registrasi
+deactivate View
+
+loop Selama data belum valid & pengguna ingin memperbaiki
+  Guest -> Ctrl : POST /register (nama, email, phone, password, password_confirmation)
+  activate Ctrl
+  Ctrl -> Req : validate()
+  activate Req
+  Req --> Ctrl : Hasil validasi format
+  deactivate Req
+
+  alt Format input tidak lolos validasi
+    Ctrl --> View : Redirect back + errors per kolom
+    View --> Guest : Tampilkan pesan error validasi
+  else Format valid
+    Ctrl -> Model : where('email', email)->exists()
+    activate Model
+    Model -> DB : SELECT COUNT(*) FROM users WHERE email = ?
+    DB --> Model : Hasil pengecekan
+    Model --> Ctrl : Boolean exists
+    deactivate Model
+
+    alt Email sudah terdaftar
+      Ctrl --> View : Redirect back ("Email sudah digunakan")
+      View --> Guest : Tampilkan pesan duplikasi email
+    else Email tersedia
+      Ctrl -> Ctrl : Hash::make(password) [bcrypt]\nSet role='customer', status='active'
+      Ctrl -> Model : create(data)
+      activate Model
+      Model -> DB : INSERT INTO users (...)
+      DB --> Model : User record baru
+      Model --> Ctrl : Instance User
+      deactivate Model
+      Ctrl -> Ctrl : Auth::login(user) & session->regenerate()
+      Ctrl -> DB : INSERT INTO notifications (selamat datang)
+      Ctrl --> View : Redirect /dashboard + flash sukses
+      View --> Guest : Masuk sebagai Pembeli terdaftar
+    end
+  end
+  deactivate Ctrl
+end
+@enduml

@@ -1,0 +1,39 @@
+@startuml sequence-uc-34-balas-ulasan-pembeli
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-34: Balas Ulasan Pembeli**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/reviews)" as View
+control "SellerReview\nController" as Ctrl
+control "ReviewPolicy &\nReplyRequest" as Guard
+entity "ProductReview" as Model
+database "MySQL\n(product_reviews, notifications)" as DB
+
+Seller -> Ctrl : POST /seller/reviews/{review}/reply (seller_reply)
+activate Ctrl
+Ctrl -> Guard : authorize('reply', review) [toko cocok & belum dibalas]
+activate Guard
+alt Akses ditolak atau ulasan sudah dibalas
+  Guard --> Ctrl : Denied
+  Ctrl --> View : Redirect back + pesan "Akses ditolak / sudah dibalas"
+else Diizinkan
+  Ctrl -> Guard : validate() [required, max:1000]
+  alt Validasi gagal
+    Guard --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + error validasi
+  else Validasi lolos
+    Ctrl -> Model : update(seller_reply, seller_replied_at=now())
+    Model -> DB : UPDATE product_reviews SET seller_reply=?, seller_replied_at=NOW() WHERE id=?
+    Ctrl -> DB : INSERT notification balasan ke Pembeli
+    Ctrl --> View : Redirect back + flash "Balasan ulasan disimpan"
+    View --> Seller : Balasan tampil di bawah ulasan
+  end
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

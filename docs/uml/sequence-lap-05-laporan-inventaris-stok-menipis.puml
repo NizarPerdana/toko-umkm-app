@@ -1,0 +1,39 @@
+@startuml sequence-lap-05-laporan-inventaris-stok-menipis
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-05: Laporan Posisi Inventaris & Stok Menipis**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/reports/inventory)" as View
+control "SellerReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(products, product_variants)" as DB
+
+Seller -> Ctrl : GET /seller/reports/inventory?category=&stock_status=
+activate Ctrl
+Ctrl -> Svc : getInventoryReport(store.id, filter)
+activate Svc
+Svc -> DB : SELECT products/variants aktif toko,\nkelompokkan status (aman/menipis/habis) &\nhitung SUM(stock * cost_price) bila modal diisi
+DB --> Svc : Ringkasan KPI & daftar SKU
+Svc --> Ctrl : Dataset posisi inventaris
+deactivate Svc
+Ctrl --> View : Render kartu ringkasan status stok & tabel SKU
+
+alt Ekspor = PDF
+  Seller -> Ctrl : GET /seller/reports/inventory/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Seller : Download PDF
+else Ekspor = Excel (.xlsx)
+  Seller -> Ctrl : GET /seller/reports/inventory/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Seller : Download .xlsx
+else Selesai
+  View --> Seller : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

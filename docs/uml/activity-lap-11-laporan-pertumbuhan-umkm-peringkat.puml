@@ -1,0 +1,39 @@
+@startuml activity-lap-11-laporan-pertumbuhan-umkm-peringkat
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — LAP-11: Laporan Pertumbuhan UMKM & Peringkat Toko**
+
+|Admin Platform|
+start
+:Membuka menu "Laporan Pertumbuhan UMKM";
+:Memilih rentang tanggal, filter kota/provinsi (opsional),\n& kriteria peringkat (GMV / Jumlah Pesanan / Rating);
+
+|Sistem (Laravel)|
+:Verifikasi `role:admin` & validasi filter;
+:Panggil `ReportService::getStoreGrowthReport(filter)`;
+
+|Basis Data (MySQL)|
+:Agregasi toko baru disetujui per bulan (`stores.verified_at`);
+:Hitung per toko: jumlah produk aktif, total pesanan selesai,\ntotal GMV, & rata-rata rating;
+
+|Sistem (Laravel)|
+:Tampilkan tabel peringkat toko UMKM,\nLine Chart pertumbuhan toko baru per bulan,\n& Horizontal Bar Chart Top 10 Toko GMV (EXP-03);
+
+|Admin Platform|
+if (Ingin ekspor laporan?) then (PDF)
+  :Menekan "Ekspor PDF" -> **EXP-01**;
+elseif (Excel .xlsx) then
+  :Menekan "Ekspor Excel" -> **EXP-02**;
+else (Selesai)
+endif
+stop
+@enduml

@@ -1,0 +1,38 @@
+@startuml sequence-lap-01-dashboard-kpi-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-01: Dashboard KPI & Grafik Kinerja Toko**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View +\nChart.js (EXP-03)" as View
+control "SellerDashboard\nController" as Ctrl
+control "EnsureStoreIsActive" as Mw
+control "ReportService" as Svc
+database "MySQL InnoDB\n(orders, products, store_wallets)" as DB
+
+Seller -> Ctrl : GET /seller/dashboard?preset=30d (atau custom range)
+activate Ctrl
+Ctrl -> Mw : Verifikasi toko aktif & kepemilikan
+Mw --> Ctrl : Allowed
+Ctrl -> Svc : getSellerDashboard(store.id, dateRange)
+activate Svc
+Svc -> DB : Agregasi orders: omzet kotor/bersih, total, pending, AOV
+Svc -> DB : Agregasi orders GROUP BY DATE(created_at) & GROUP BY status
+Svc -> DB : COUNT products/variants WHERE stock <= low_stock_threshold
+Svc -> DB : SELECT available_balance, pending_balance FROM store_wallets
+DB --> Svc : Dataset KPI & series grafik
+Svc --> Ctrl : DTO Dashboard toko
+deactivate Svc
+Ctrl --> View : Render kartu KPI, pesanan terbaru, & payload JSON grafik
+deactivate Ctrl
+
+alt Data transaksi tersedia pada periode
+  View --> Seller : Tampilkan KPI, Line Chart tren omzet, & Doughnut status pesanan
+else Tidak ada transaksi
+  View --> Seller : Tampilkan KPI bernilai 0 & pesan state kosong
+end
+@enduml

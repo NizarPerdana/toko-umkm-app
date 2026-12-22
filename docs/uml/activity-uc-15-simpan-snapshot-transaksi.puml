@@ -1,0 +1,45 @@
+@startuml activity-uc-15-simpan-snapshot-transaksi
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-15: Simpan Snapshot Transaksi & Order Group**
+
+|Sistem (Laravel)|
+start
+:Menerima data checkout tervalidasi di dalam `DB::transaction()`;
+:Generate kode unik `order_groups.group_code`\n(mis. `GRP-YYYYMMDD-XXXXX`);
+:Ambil persentase komisi default dari `settings`;
+
+|Basis Data (MySQL)|
+:INSERT baris ke `order_groups`\n(user_id, total_produk, total_ongkir,\ndiskon_platform, grand_total, status);
+
+|Sistem (Laravel)|
+repeat
+  :Ambil 1 grup toko berikutnya dari keranjang;
+  :Generate nomor invoice unik toko (`INV-YYYYMMDD-XXXX`);
+  :Salin snapshot alamat penerima (nama, HP, alamat lengkap, kota, kode pos);
+  :Hitung `commission_amount` dari subtotal produk\nsetelah diskon voucher toko (BR-08);
+  |Basis Data (MySQL)|
+  :INSERT baris ke `orders`\n(store_id, snapshot toko & alamat, kurir, ongkir,\ndiskon toko, komisi, status `menunggu_pembayaran`);
+  |Sistem (Laravel)|
+  repeat
+    :Salin snapshot item produk/varian\n(nama produk, nama varian, SKU, harga satuan,\nharga modal opsional, berat, subtotal);
+    |Basis Data (MySQL)|
+    :INSERT baris ke `order_items`;
+  repeat while (Masih ada item di toko ini?) is (Ya) not (Tidak)
+  |Basis Data (MySQL)|
+  :INSERT log awal ke `order_status_histories`\n(status = `menunggu_pembayaran`);
+  |Sistem (Laravel)|
+repeat while (Masih ada toko lain dalam checkout?) is (Ya) not (Tidak)
+
+:Kembalikan objek `order_group` & daftar `orders`\nke CheckoutService (UC-12);
+stop
+@enduml

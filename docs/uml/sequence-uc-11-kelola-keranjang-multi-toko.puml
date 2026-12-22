@@ -1,0 +1,66 @@
+@startuml sequence-uc-11-kelola-keranjang-multi-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-11: Kelola Keranjang Multi-Toko**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/cart)" as View
+control "CartController" as Ctrl
+control "CartService" as Svc
+entity "Cart / CartItem /\nProduct" as Model
+database "MySQL\n(carts, cart_items, products)" as DB
+
+alt Aksi = Tambah Item
+  Buyer -> Ctrl : POST /cart/items (product_id, variant_id?, qty)
+  activate Ctrl
+  Ctrl -> Svc : addItem(user, payload)
+  activate Svc
+  Svc -> Model : Ambil produk/varian & toko
+  Model -> DB : SELECT products, product_variants, stores
+  DB --> Model : Data & stok terkini
+  alt Pembeli adalah pemilik toko sendiri (BR-03) atau stok < qty
+    Svc --> Ctrl : DomainException (alasan gagal)
+    Ctrl --> View : Redirect back + pesan error
+  else Valid
+    Svc -> DB : FirstOrCreate carts(user_id)
+    Svc -> DB : Cek existing cart_items(product_id, variant_id)
+    alt Item sudah ada di keranjang
+      Svc -> DB : UPDATE cart_items SET quantity = total (cek <= stok)
+    else Item baru
+      Svc -> DB : INSERT INTO cart_items (is_selected=1, ...)
+    end
+    Svc --> Ctrl : cartCount terbaru
+    Ctrl --> View : Toast sukses & update badge keranjang
+  end
+  deactivate Svc
+  deactivate Ctrl
+else Aksi = Ubah Kuantitas / Centang
+  Buyer -> Ctrl : PATCH /cart/items/{item} (qty?, is_selected?)
+  activate Ctrl
+  Ctrl -> Svc : updateItem(user, item, data)
+  Svc -> DB : UPDATE cart_items SET quantity=?, is_selected=? WHERE id=?
+  Svc --> Ctrl : Subtotal per toko & total terpilih terbaru
+  Ctrl --> View : Perbarui ringkasan keranjang (JSON/Blade)
+  deactivate Ctrl
+else Aksi = Hapus Item
+  Buyer -> Ctrl : DELETE /cart/items/{item}
+  activate Ctrl
+  Ctrl -> DB : DELETE FROM cart_items WHERE id=? AND milik user
+  Ctrl --> View : Refresh daftar keranjang per toko
+  deactivate Ctrl
+else Aksi = Lihat Halaman Keranjang
+  Buyer -> Ctrl : GET /cart
+  activate Ctrl
+  Ctrl -> Svc : getGroupedCart(user)
+  Svc -> DB : SELECT cart_items JOIN products, variants, stores GROUP BY store_id
+  DB --> Svc : Item terkelompok per toko + status harga/stok
+  Svc --> Ctrl : Grouped cart
+  Ctrl --> View : Render halaman keranjang multi-toko
+  Buyer -> View : Pilih item lalu tekan "Lanjut Checkout" (UC-12)
+  deactivate Ctrl
+end
+@enduml

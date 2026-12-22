@@ -1,0 +1,42 @@
+@startuml sequence-uc-29-auto-complete-pesanan
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-29: Selesaikan Pesanan Otomatis (Auto-Complete)**
+
+actor "Laravel Scheduler\n(Cron Harian)" as Cron
+boundary "Artisan Command\n(orders:auto-complete)" as Cmd
+control "WalletService" as Wallet
+entity "Order /\nOrderStatusHistory" as Model
+database "MySQL InnoDB" as DB
+
+Cron -> Cmd : Jalankan harian
+activate Cmd
+Cmd -> Model : Order::where('status','dikirim')\n->where('auto_complete_at','<=',now())\n->whereDoesntHave('activeComplaint')->get()
+Model -> DB : SELECT orders memenuhi syarat auto-complete
+DB --> Model : Daftar pesanan
+
+alt Tidak ada pesanan memenuhi syarat
+  Cmd -> Cmd : Log::info("0 pesanan selesai otomatis")
+else Ditemukan pesanan
+  loop Untuk setiap pesanan
+    Cmd -> DB : BEGIN TRANSACTION
+    Cmd -> DB : SELECT orders WHERE id=? FOR UPDATE
+    alt Masih dikirim & tanpa komplain aktif
+      Cmd -> Model : update(status='selesai', completed_at=now(), is_auto_completed=true)
+      Cmd -> Model : OrderStatusHistory::create(order_id, 'selesai', 'Auto-Complete')
+      Cmd -> Wallet : releaseOrderFunds(order) (UC-53)
+      Wallet -> DB : Lepas saldo escrow & catat wallet_transactions
+      Cmd -> DB : COMMIT
+      Cmd -> DB : INSERT notifications ke Pembeli & Penjual
+    else Status berubah / muncul komplain
+      Cmd -> DB : ROLLBACK (lewati)
+    end
+  end
+  Cmd -> Cmd : Log::info("Total auto-complete: N")
+end
+deactivate Cmd
+@enduml

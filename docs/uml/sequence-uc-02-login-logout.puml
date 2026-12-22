@@ -1,0 +1,71 @@
+@startuml sequence-uc-02-login-logout
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-02: Login & Logout**
+
+actor "Pengguna\n(Guest/Buyer/Seller/Admin)" as User
+boundary "Blade View\n(auth/login)" as View
+control "AuthenticatedSession\nController" as Ctrl
+control "LoginRequest &\nRateLimiter" as Req
+entity "User\n(Model)" as Model
+database "MySQL\n(users, stores)" as DB
+
+alt Aksi = Login
+  User -> View : Buka halaman /login
+  View --> User : Tampilkan form email, password, remember
+  User -> Ctrl : POST /login (kredensial)
+  activate Ctrl
+  Ctrl -> Req : tooManyAttempts(key, 5)?
+  activate Req
+  alt Melebihi batas percobaan (rate limit)
+    Req --> Ctrl : ThrottleException (sisa detik tunggu)
+    Ctrl --> View : Redirect back + pesan tunggu
+    View --> User : Tampilkan peringatan sementara
+  else Masih dalam batas
+    Req --> Ctrl : OK
+    Ctrl -> Model : where('email', email)->first()
+    activate Model
+    Model -> DB : SELECT * FROM users WHERE email = ?
+    DB --> Model : Row user / null
+    Model --> Ctrl : User / null
+    deactivate Model
+
+    alt User tidak ditemukan atau password salah
+      Ctrl -> Req : RateLimiter::hit(key)
+      Ctrl --> View : Redirect back ("Email atau password salah")
+      View --> User : Tampilkan pesan gagal login
+    else Kredensial valid
+      alt Status akun = suspended
+        Ctrl --> View : Redirect back + alasan penangguhan
+        View --> User : Akses akun ditolak
+      else Status akun = active
+        Ctrl -> Ctrl : Auth::login(user, remember)\nsession()->regenerate()
+        Ctrl -> Req : RateLimiter::clear(key)
+        alt Role = admin
+          Ctrl --> View : Redirect /admin/dashboard (LAP-10)
+        else Memiliki store berstatus active
+          Ctrl -> DB : SELECT status FROM stores WHERE user_id = ?
+          DB --> Ctrl : active
+          Ctrl --> View : Redirect / (menu Toko aktif)
+        else Pembeli biasa
+          Ctrl --> View : Redirect / (beranda pembeli)
+        end
+        View --> User : Masuk sesuai hak akses
+      end
+    end
+  end
+  deactivate Req
+  deactivate Ctrl
+else Aksi = Logout
+  User -> Ctrl : POST /logout (CSRF token)
+  activate Ctrl
+  Ctrl -> Ctrl : Auth::guard('web')->logout()\nsession()->invalidate()\nsession()->regenerateToken()
+  Ctrl --> View : Redirect /
+  View --> User : Sesi berakhir sebagai Pengunjung
+  deactivate Ctrl
+end
+@enduml

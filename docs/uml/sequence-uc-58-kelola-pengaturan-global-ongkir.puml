@@ -1,0 +1,51 @@
+@startuml sequence-uc-58-kelola-pengaturan-global-ongkir
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-58: Kelola Pengaturan Global & Tarif Ongkir Lokal**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/settings)" as View
+control "AdminSetting\nController" as Ctrl
+control "SettingsRequest /\nShippingRateRequest" as Req
+control "AuditLogService &\nCache" as Svc
+entity "Setting /\nShippingRate" as Model
+database "MySQL\n(settings, shipping_rates, audit_logs)" as DB
+
+Admin -> Ctrl : GET /admin/settings
+activate Ctrl
+Ctrl -> Model : Setting::all() & ShippingRate::paginate()
+Model -> DB : SELECT * FROM settings; SELECT * FROM shipping_rates
+DB --> Model : Data konfigurasi & tarif lokal
+Ctrl --> View : Render tab Konfigurasi Umum & tab Tarif Ongkir Lokal
+deactivate Ctrl
+
+alt Tab = Konfigurasi Umum Platform
+  Admin -> Ctrl : PUT /admin/settings (site, bank, komisi, expired_hours, auto_complete, min_wd, fallback_rate)
+  activate Ctrl
+  Ctrl -> Req : validate() [komisi 0-50%, nominal >= 0, logo valid]
+  alt Validasi gagal
+    Req --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors
+  else Validasi lolos
+    Ctrl -> Model : upsert(settings key-value)
+    Model -> DB : INSERT/UPDATE settings (...)
+    Ctrl -> Svc : AuditLogService::record('settings.updated', ...) (UC-60)
+    Svc -> DB : INSERT INTO audit_logs (...)
+    Ctrl -> Svc : Cache::forget('app.settings')
+    Ctrl --> View : Redirect back + flash "Pengaturan disimpan"
+  end
+  deactivate Ctrl
+else Tab = Master Tarif Ongkir Lokal
+  Admin -> Ctrl : POST/PUT/DELETE /admin/shipping-rates
+  activate Ctrl
+  Ctrl -> Req : validate() [asal, tujuan, layanan, tarif/kg > 0, ETD]
+  Ctrl -> Model : create / update / delete shipping_rates
+  Model -> DB : INSERT/UPDATE/DELETE shipping_rates (...)
+  Ctrl --> View : Redirect back + flash "Tarif ongkir diperbarui"
+  deactivate Ctrl
+end
+@enduml

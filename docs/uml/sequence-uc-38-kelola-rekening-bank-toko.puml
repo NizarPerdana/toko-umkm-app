@@ -1,0 +1,66 @@
+@startuml sequence-uc-38-kelola-rekening-bank-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-38: Kelola Rekening Bank Pencairan Dana**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/bank-accounts)" as View
+control "SellerBankAccount\nController" as Ctrl
+control "StoreBankAccountPolicy &\nRequest" as Guard
+entity "StoreBankAccount /\nWithdrawal" as Model
+database "MySQL InnoDB" as DB
+
+Seller -> Ctrl : GET /seller/bank-accounts
+activate Ctrl
+Ctrl -> Model : where('store_id', store.id)->get()
+Model -> DB : SELECT * FROM store_bank_accounts WHERE store_id=?
+DB --> Model : Daftar rekening
+Ctrl --> View : Render daftar rekening bank toko
+deactivate Ctrl
+
+alt Aksi = Tambah Rekening
+  Seller -> Ctrl : POST /seller/bank-accounts (bank, nomor, atas_nama, is_primary?)
+  activate Ctrl
+  Ctrl -> Guard : validate() [nomor numerik & wajib]
+  alt Validasi gagal
+    Guard --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + error validasi
+  else Validasi lolos
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> Model : reset is_primary jika perlu & create(data)
+    Model -> DB : INSERT INTO store_bank_accounts (...)
+    Ctrl -> DB : COMMIT
+    Ctrl --> View : Redirect back + flash "Rekening ditambahkan"
+  end
+  deactivate Ctrl
+else Aksi = Ubah / Jadikan Utama
+  Seller -> Ctrl : PUT /seller/bank-accounts/{account}
+  activate Ctrl
+  Ctrl -> Guard : authorize('update', account)
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : update(validated)
+  Model -> DB : UPDATE store_bank_accounts SET ... WHERE id=?
+  Ctrl -> DB : COMMIT
+  Ctrl --> View : Redirect back + flash "Rekening diperbarui"
+  deactivate Ctrl
+else Aksi = Hapus Rekening
+  Seller -> Ctrl : DELETE /seller/bank-accounts/{account}
+  activate Ctrl
+  Ctrl -> Guard : authorize('delete', account)
+  Ctrl -> Model : Cek withdrawal status='pending' pada rekening ini
+  Model -> DB : SELECT COUNT(*) FROM withdrawals WHERE bank_account_id=? AND status='pending'
+  DB --> Model : count
+  alt Sedang dipakai pengajuan pencairan pending
+    Ctrl --> View : Redirect back ("Tunggu pencairan selesai")
+  else Tidak sedang dipakai
+    Ctrl -> Model : delete() [soft delete]
+    Model -> DB : UPDATE store_bank_accounts SET deleted_at=NOW() WHERE id=?
+    Ctrl --> View : Redirect back + flash "Rekening berhasil dihapus"
+  end
+  deactivate Ctrl
+end
+@enduml

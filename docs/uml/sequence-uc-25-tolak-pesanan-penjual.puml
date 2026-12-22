@@ -1,0 +1,46 @@
+@startuml sequence-uc-25-tolak-pesanan-penjual
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-25: Tolak Pesanan (Sebelum Dikirim)**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/orders/show)" as View
+control "SellerOrder\nController" as Ctrl
+control "OrderPolicy" as Policy
+control "OrderWorkflowService" as Wf
+control "InventoryService" as Inv
+database "MySQL InnoDB\n(orders, histories, refunds)" as DB
+
+Seller -> Ctrl : POST /seller/orders/{order}/reject (cancel_reason)
+activate Ctrl
+Ctrl -> Policy : authorize('manage', order)
+activate Policy
+Ctrl -> Ctrl : Validasi cancel_reason wajib diisi
+
+alt Status sudah dikirim / selesai
+  Policy --> Ctrl : Denied ("Pesanan sudah dikirim")
+  Ctrl --> View : Redirect back + pesan error
+else Belum dikirim (diproses / dikemas)
+  Policy --> Ctrl : Allowed
+  Ctrl -> Wf : rejectBySeller(order, reason)
+  activate Wf
+  Wf -> DB : BEGIN TRANSACTION
+  Wf -> DB : SELECT orders WHERE id=? FOR UPDATE
+  Wf -> DB : UPDATE orders SET status='dibatalkan', cancelled_by='seller', cancel_reason=?
+  Wf -> DB : INSERT INTO order_status_histories
+  Wf -> Inv : restoreStock(order) (UC-46)
+  Inv -> DB : Kembalikan stok & INSERT stock_movements
+  Wf -> DB : INSERT INTO refunds (order_id, amount, status='pending')
+  Wf -> DB : COMMIT
+  Wf -> DB : INSERT notifications (Pembeli: info refund, Admin: antrean refund UC-20)
+  deactivate Wf
+  Ctrl --> View : Redirect back + flash "Pesanan ditolak & refund dijadwalkan"
+  View --> Seller : Status berubah menjadi Dibatalkan
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

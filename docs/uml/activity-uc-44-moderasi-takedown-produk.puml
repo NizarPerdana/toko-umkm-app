@@ -1,0 +1,51 @@
+@startuml activity-uc-44-moderasi-takedown-produk
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-44: Moderasi / Takedown Produk**
+
+|Admin Platform|
+start
+:Membuka menu "Moderasi Produk" lintas toko;
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT daftar `products` (filter toko, kategori,\nstatus moderasi, kata kunci);
+|Sistem (Laravel)|
+:Tampilkan daftar produk untuk peninjauan;
+
+|Admin Platform|
+:Memilih produk & memeriksa foto, deskripsi, serta harga;
+if (Tindakan moderasi?) then (Takedown Produk)
+  :Mengisi alasan pelanggaran wajib & menekan "Takedown";
+  |Sistem (Laravel)|
+  :Validasi alasan wajib diisi;
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :UPDATE `products` SET `status = takedown`,\n`moderation_note`, `moderated_by`, `moderated_at = NOW()`;
+  :INSERT jejak ke `audit_logs` (UC-60);
+  :COMMIT transaksi;
+  |Sistem (Laravel)|
+  :Produk otomatis hilang dari storefront & tidak bisa di-checkout;
+  :Kirim notifikasi takedown + alasan ke Penjual;
+  stop
+else (Pulihkan Produk)
+  :Menekan "Pulihkan / Tayangkan Kembali";
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :UPDATE `products` SET `status = active`,\n`moderation_note = NULL`, `moderated_by`;
+  :INSERT jejak ke `audit_logs` (UC-60);
+  :COMMIT transaksi;
+  |Sistem (Laravel)|
+  :Kirim notifikasi pemulihan ke Penjual;
+  stop
+endif
+@enduml

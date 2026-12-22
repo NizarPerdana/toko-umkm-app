@@ -1,0 +1,46 @@
+@startuml sequence-uc-24-proses-kemas-pesanan
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-24: Proses & Kemas Pesanan**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/orders)" as View
+control "SellerOrder\nController" as Ctrl
+control "OrderPolicy" as Policy
+entity "Order /\nOrderStatusHistory" as Model
+database "MySQL InnoDB" as DB
+
+Seller -> Ctrl : GET /seller/orders?status=diproses
+activate Ctrl
+Ctrl -> Model : where('store_id', store.id)->where('status','diproses')->paginate()
+Model -> DB : SELECT orders WHERE store_id=? AND status='diproses'
+DB --> Model : Daftar pesanan siap diproses
+Ctrl --> View : Render daftar pesanan masuk
+deactivate Ctrl
+
+Seller -> Ctrl : POST /seller/orders/{order}/pack
+activate Ctrl
+Ctrl -> Policy : authorize('manage', order)
+activate Policy
+alt Otorisasi gagal atau status != diproses
+  Policy --> Ctrl : Denied / InvalidState
+  Ctrl --> View : Redirect back + pesan error status tidak valid
+else Valid untuk dikemas
+  Policy --> Ctrl : Allowed
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : update(status='dikemas', packed_at=now())
+  Model -> DB : UPDATE orders SET status='dikemas', packed_at=NOW() WHERE id=?
+  Ctrl -> Model : OrderStatusHistory::create(order_id, 'dikemas')
+  Model -> DB : INSERT INTO order_status_histories (...)
+  Ctrl -> DB : COMMIT
+  Ctrl -> DB : INSERT notification "Pesanan Sedang Dikemas" ke Pembeli
+  Ctrl --> View : Redirect back + opsi Cetak Label (UC-27) & Input Resi (UC-26)
+  View --> Seller : Status berubah menjadi Dikemas
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

@@ -1,0 +1,38 @@
+@startuml sequence-uc-48-atur-batas-min-stok-alert
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-48: Atur Batas Minimum Stok & Peringatan Stok Menipis**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/inventory)" as View
+control "SellerInventory\nController" as Ctrl
+control "InventoryPolicy &\nThresholdRequest" as Guard
+entity "Product /\nProductVariant" as Model
+database "MySQL\n(products, variants, notifications)" as DB
+
+Seller -> Ctrl : PATCH /seller/inventory/{item}/threshold (low_stock_threshold)
+activate Ctrl
+Ctrl -> Guard : authorize('manageStore') & validate() [integer >= 0]
+activate Guard
+alt Validasi gagal
+  Guard --> Ctrl : ValidationException
+  Ctrl --> View : Redirect back + pesan error
+else Validasi lolos
+  Guard --> Ctrl : Validated
+  Ctrl -> Model : update(['low_stock_threshold' => value])
+  Model -> DB : UPDATE products/product_variants SET low_stock_threshold=? WHERE id=?
+  alt stock saat ini <= low_stock_threshold baru
+    Ctrl -> DB : INSERT notification pengingat restok ke Penjual
+    Ctrl --> View : Redirect back + badge "Stok Menipis / Habis" (LAP-01 & LAP-05)
+  else stock > low_stock_threshold
+    Ctrl --> View : Redirect back + badge "Stok Aman"
+  end
+  View --> Seller : Tampilkan status peringatan stok terbaru
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

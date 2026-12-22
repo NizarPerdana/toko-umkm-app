@@ -1,0 +1,39 @@
+@startuml sequence-lap-07-laporan-pelanggan-loyalitas
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-07: Laporan Pelanggan & Loyalitas Pembeli**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View +\nChart.js" as View
+control "SellerReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(orders, users)" as DB
+
+Seller -> Ctrl : GET /seller/reports/customers?from=&to=&segment=
+activate Ctrl
+Ctrl -> Svc : getCustomerLoyaltyReport(store.id, filter)
+activate Svc
+Svc -> DB : SELECT orders (selesai) GROUP BY user_id:\nfrekuensi, total belanja, first/last order,\nklasifikasi baru (1x) vs berulang (>1x)
+DB --> Svc : Daftar top buyer & proporsi segmen
+Svc --> Ctrl : Dataset loyalitas pelanggan
+deactivate Svc
+Ctrl --> View : Render tabel top buyer & grafik baru vs berulang (EXP-03)
+
+alt Ekspor = PDF
+  Seller -> Ctrl : GET /seller/reports/customers/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Seller : Download PDF
+else Ekspor = Excel (.xlsx)
+  Seller -> Ctrl : GET /seller/reports/customers/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Seller : Download .xlsx
+else Selesai
+  View --> Seller : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

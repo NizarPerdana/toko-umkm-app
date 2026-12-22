@@ -1,0 +1,77 @@
+@startuml activity-uc-04-kelola-alamat-pengiriman
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-04: Kelola Multi-Alamat Pengiriman**
+
+|Pembeli (Customer)|
+start
+:Membuka menu "Buku Alamat";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT daftar alamat milik `user_id`\ndari tabel `user_addresses`;
+|Sistem (Laravel)|
+:Tampilkan daftar alamat pengiriman;
+
+|Pembeli (Customer)|
+if (Pilih aksi?) then (Tambah Alamat)
+  :Mengisi label, penerima, no. HP, provinsi,\nkota, kecamatan, kode pos, alamat lengkap,\ndan centang "Jadikan Utama" (opsional);
+  |Sistem (Laravel)|
+  :Validasi input via AddressRequest;
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error validasi;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :Mulai DB::transaction();
+    if (Ditandai utama / alamat pertama?) then (Ya)
+      :UPDATE alamat lain `is_default = false`;
+    endif
+    :INSERT baris baru ke `user_addresses`;
+    :Commit transaksi;
+    |Sistem (Laravel)|
+    :Tampilkan pesan "Alamat berhasil ditambahkan";
+    stop
+  endif
+elseif (Ubah / Jadikan Utama) then
+  :Memilih alamat & menyimpan perubahan;
+  |Sistem (Laravel)|
+  :Cek otorisasi via AddressPolicy (`user_id` cocok);
+  if (Otorisasi valid?) then (Tidak)
+    :Kembalikan HTTP 403 Forbidden;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :DB::transaction(): reset `is_default` bila perlu,\nlalu UPDATE baris `user_addresses`;
+    |Sistem (Laravel)|
+    :Tampilkan pesan "Alamat berhasil diperbarui";
+    stop
+  endif
+else (Hapus Alamat)
+  :Menekan "Hapus" & mengonfirmasi;
+  |Sistem (Laravel)|
+  :Cek otorisasi via AddressPolicy;
+  if (Otorisasi valid?) then (Tidak)
+    :Kembalikan HTTP 403 Forbidden;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :Soft delete / DELETE dari `user_addresses`;
+    if (Alamat yang dihapus adalah utama?) then (Ya)
+      :Tetapkan alamat tersisa terbaru sebagai utama (jika ada);
+    endif
+    |Sistem (Laravel)|
+    :Tampilkan pesan "Alamat berhasil dihapus";
+    stop
+  endif
+endif
+@enduml

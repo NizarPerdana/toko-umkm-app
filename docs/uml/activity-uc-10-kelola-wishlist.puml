@@ -1,0 +1,57 @@
+@startuml activity-uc-10-kelola-wishlist
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-10: Kelola Wishlist**
+
+|Pembeli (Customer)|
+start
+if (Aksi yang dilakukan?) then (Tambah / Toggle dari Produk)
+  :Menekan ikon hati pada kartu / detail produk;
+  |Sistem (Laravel)|
+  :Verifikasi pengguna sudah login;
+  if (Sudah login?) then (Tidak)
+    :Redirect ke halaman Login;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :Cek apakah `(user_id, product_id)` ada di `wishlists`;
+    if (Sudah ada di wishlist?) then (Ya)
+      :DELETE baris dari tabel `wishlists`;
+      |Sistem (Laravel)|
+      :Kembalikan status "Dihapus dari Wishlist";
+    else (Tidak)
+      :INSERT baris baru ke tabel `wishlists`;
+      |Sistem (Laravel)|
+      :Kembalikan status "Ditambahkan ke Wishlist";
+    endif
+    |Pembeli (Customer)|
+    :Melihat pembaruan ikon wishlist;
+    stop
+  endif
+else (Lihat / Kelola Halaman Wishlist)
+  :Membuka menu "Wishlist Saya";
+  |Sistem (Laravel)|
+  |Basis Data (MySQL)|
+  :SELECT daftar produk di `wishlists` milik `user_id`\n(eager load `store`, `primaryImage`, stok terkini);
+  |Sistem (Laravel)|
+  :Tampilkan daftar produk favorit beserta status stok/harga;
+  |Pembeli (Customer)|
+  if (Pilih tindakan?) then (Pindahkan ke Keranjang)
+    :Menekan "Tambah ke Keranjang" (UC-11);
+  elseif (Hapus Item) then
+    |Basis Data (MySQL)|
+    :DELETE item dari tabel `wishlists`;
+  else (Tutup)
+  endif
+  stop
+endif
+@enduml

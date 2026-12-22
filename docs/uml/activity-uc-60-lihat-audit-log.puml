@@ -1,0 +1,34 @@
+@startuml activity-uc-60-lihat-audit-log
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-60: Lihat Audit Log Aktivitas**
+
+|Sistem (Laravel)|
+start
+if (Mode?) then (Pencatatan Otomatis dari Aksi Sensitif)
+  :Menerima event aksi (verifikasi bayar, verifikasi/suspend toko,\nmoderasi produk/ulasan, proses pencairan, putusan sengketa,\nubah pengaturan);
+  |Basis Data (MySQL)|
+  :INSERT baris *immutable* ke `audit_logs`\n(`user_id`, `action`, `auditable_type`, `auditable_id`,\n`old_values`, `new_values`, `ip_address`, `user_agent`, `created_at`);
+  stop
+else (Peninjauan oleh Admin)
+  |Admin Platform|
+  :Membuka menu "Audit Log Aktivitas";
+  :Memilih filter aktor, tipe aksi, entitas target,\ndan rentang tanggal;
+  |Sistem (Laravel)|
+  :Validasi hak akses `role:admin` & filter;
+  |Basis Data (MySQL)|
+  :SELECT `audit_logs` JOIN `users` (urut terbaru, pagination);
+  |Sistem (Laravel)|
+  :Tampilkan daftar jejak aktivitas & modal detail\nperbandingan perubahan (`old_values` vs `new_values`);
+  stop
+endif
+@enduml

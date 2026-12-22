@@ -1,0 +1,52 @@
+@startuml activity-uc-58-kelola-pengaturan-global-ongkir
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-58: Kelola Pengaturan Global & Tarif Ongkir Lokal**
+
+|Admin Platform|
+start
+:Membuka menu "Pengaturan Sistem";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:Ambil key-value dari `settings` & daftar `shipping_rates`;
+|Sistem (Laravel)|
+:Tampilkan tab "Konfigurasi Umum" & tab "Tarif Ongkir Lokal";
+
+|Admin Platform|
+if (Tab yang dikelola?) then (Konfigurasi Umum Platform)
+  :Mengubah nama situs, logo, kontak CS, rekening resmi,\n% komisi default (BR-08), batas waktu bayar (jam),\nhari *auto-complete*, minimal pencairan, & tarif ongkir fallback;
+  :Menekan "Simpan Pengaturan";
+  |Sistem (Laravel)|
+  :Validasi input via SettingsRequest\n(komisi 0-50%, nominal >= 0, gambar logo valid);
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error validasi;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :UPDATE/UPSERT tabel `settings`;
+    :INSERT jejak perubahan ke `audit_logs` (UC-60);
+    |Sistem (Laravel)|
+    :Flush cache pengaturan & tampilkan pesan sukses;
+    stop
+  endif
+else (Master Tarif Ongkir Lokal)
+  :Tambah / ubah / hapus baris rute pengiriman\n(asal zona/kota, tujuan zona/kota, layanan, tarif/kg, ETD);
+  |Sistem (Laravel)|
+  :Validasi input numerik tarif > 0 & kelengkapan rute;
+  |Basis Data (MySQL)|
+  :INSERT / UPDATE / DELETE tabel `shipping_rates`;
+  |Sistem (Laravel)|
+  :Tampilkan pesan "Tarif ongkir lokal berhasil diperbarui";
+  stop
+endif
+@enduml

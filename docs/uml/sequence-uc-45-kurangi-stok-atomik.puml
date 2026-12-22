@@ -1,0 +1,38 @@
+@startuml sequence-uc-45-kurangi-stok-atomik
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-45: Kurangi Stok Atomik (Row-Level Locking)**
+
+control "CheckoutService\n(dalam DB::transaction)" as Caller
+control "InventoryService" as Svc
+entity "Product / Variant /\nStockMovement" as Model
+database "MySQL InnoDB" as DB
+
+Caller -> Svc : decrementStock(order)
+activate Svc
+
+loop Untuk setiap item dalam order_items
+  Svc -> DB : SELECT stock, low_stock_threshold FOR UPDATE (lockForUpdate)
+  DB --> Svc : stockBefore, threshold
+
+  alt stockBefore < qty diminta
+    Svc --> Caller : throw InsufficientStockException (pemicu ROLLBACK)
+  else Stok mencukupi
+    Svc -> Svc : stockAfter = stockBefore - qty
+    Svc -> Model : update(['stock' => stockAfter])
+    Model -> DB : UPDATE product_variants/products SET stock=? WHERE id=?
+    Svc -> Model : Catat mutasi tipe 'sale' ke stock_movements (UC-49)
+    Model -> DB : INSERT INTO stock_movements (type='sale', qty_change=-qty, ref=invoice)
+    alt stockAfter <= low_stock_threshold
+      Svc -> DB : INSERT notification "Peringatan Stok Menipis" ke Penjual
+    end
+  end
+end
+
+Svc --> Caller : return true (sukses)
+deactivate Svc
+@enduml

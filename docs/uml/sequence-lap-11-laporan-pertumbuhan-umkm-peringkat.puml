@@ -1,0 +1,40 @@
+@startuml sequence-lap-11-laporan-pertumbuhan-umkm-peringkat
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-11: Laporan Pertumbuhan UMKM & Peringkat Toko**
+
+actor "Admin Platform" as Admin
+boundary "Blade View +\nChart.js" as View
+control "AdminReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(stores, products, orders)" as DB
+
+Admin -> Ctrl : GET /admin/reports/stores?from=&to=&city=&rank_by=
+activate Ctrl
+Ctrl -> Svc : getStoreGrowthReport(filter)
+activate Svc
+Svc -> DB : Agregasi stores.verified_at GROUP BY bulan
+Svc -> DB : Hitung per toko: produk aktif, pesanan selesai, GMV, avg_rating
+DB --> Svc : Dataset pertumbuhan & peringkat toko
+Svc --> Ctrl : DTO pertumbuhan UMKM
+deactivate Svc
+Ctrl --> View : Render tabel peringkat, Line Chart pertumbuhan,\n& Horizontal Bar Chart Top 10 Toko GMV (EXP-03)
+
+alt Ekspor = PDF
+  Admin -> Ctrl : GET /admin/reports/stores/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Admin : Download PDF
+else Ekspor = Excel (.xlsx)
+  Admin -> Ctrl : GET /admin/reports/stores/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Admin : Download .xlsx
+else Selesai
+  View --> Admin : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

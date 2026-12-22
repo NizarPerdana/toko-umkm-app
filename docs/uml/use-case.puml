@@ -1,0 +1,353 @@
+@startuml TokoKita_UseCase
+' ============================================================
+' Use Case Diagram — TokoKita (Platform E-Commerce UMKM)
+' Acuan  : docs/02-scope-aplikasi.md (Scope v1.0 — 1 Semester)
+' Standar: PlantUML
+' ============================================================
+
+left to right direction
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam actorStyle awesome
+skinparam roundCorner 10
+skinparam nodesep 25
+skinparam ranksep 45
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #64748B
+    FontColor #0F172A
+    FontStyle bold
+}
+
+skinparam usecase {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    ArrowColor #475569
+}
+
+title **Use Case Diagram — TokoKita (Platform E-Commerce Multi-Toko UMKM)**\nScope v1.0 (12 Modul Inti & 13 Jenis Laporan — Laravel 10 & MySQL)
+
+' ======================== AKTOR ========================
+actor "Pengunjung\n(Guest)" as Guest
+actor "Pembeli\n(Customer)" as Buyer
+actor "Pemilik Toko\n(Penjual / UMKM)" as Seller
+actor "Admin Platform\n(Super Admin)" as Admin
+actor "Laravel Scheduler\n(Sistem Otomatis)" as Scheduler
+
+' Generalisasi Aktor (Pembeli mewarisi Pengunjung; Penjual dapat belanja di toko lain)
+Buyer --|> Guest
+Seller --|> Buyer
+
+' ======================== BATAS SISTEM ========================
+rectangle "Sistem Informasi TokoKita" {
+
+    ' ---------- 1. Autentikasi, RBAC & Profil ----------
+    package "1. Autentikasi, Profil & Buku Alamat" {
+        usecase "UC-01\nRegistrasi Akun" as UC_REG
+        usecase "UC-02\nLogin & Logout" as UC_LOGIN
+        usecase "UC-03\nKelola Profil & Ubah Password" as UC_PROFILE
+        usecase "UC-04\nKelola Multi-Alamat Pengiriman" as UC_ADDR
+    }
+
+    ' ---------- 2. Storefront, Pencarian & Wishlist ----------
+    package "2. Storefront, Pencarian & Wishlist" {
+        usecase "UC-05\nLihat Beranda & Banner Promosi" as UC_HOME
+        usecase "UC-06\nCari Produk & Toko" as UC_SEARCH
+        usecase "UC-07\nFilter & Urutkan Produk" as UC_FILTER
+        usecase "UC-08\nLihat Detail Produk & Varian" as UC_PROD_DETAIL
+        usecase "UC-09\nLihat Profil Publik Toko" as UC_STORE_PUB
+        usecase "UC-10\nKelola Wishlist" as UC_WISH
+    }
+
+    ' ---------- 3. Keranjang Multi-Toko & Checkout ----------
+    package "3. Keranjang Multi-Toko & Checkout" {
+        usecase "UC-11\nKelola Keranjang Multi-Toko" as UC_CART
+        usecase "UC-12\nCheckout (Order Splitting\nper Toko)" as UC_CHECKOUT
+        usecase "UC-13\nHitung Ongkir Lokal\n(Zona & Berat)" as UC_SHIP_CALC
+        usecase "UC-14\nTerapkan Voucher\nToko / Platform" as UC_APPLY_VOUCHER
+        usecase "UC-15\nSimpan Snapshot Transaksi\n& Order Group" as UC_SNAPSHOT
+    }
+
+    ' ---------- 4. Pembayaran & Verifikasi ----------
+    package "4. Pembayaran & Verifikasi" {
+        usecase "UC-16\nLihat Tagihan & Instruksi\nTransfer Bank" as UC_PAY_INFO
+        usecase "UC-17\nUnggah Bukti Pembayaran" as UC_PAY_UPLOAD
+        usecase "UC-18\nVerifikasi Pembayaran\n(Terima / Tolak)" as UC_PAY_VERIFY
+        usecase "UC-19\nBatalkan Tagihan Kedaluwarsa\n(Auto-Expired)" as UC_PAY_EXPIRE
+        usecase "UC-20\nCatat Pengembalian Dana\n(Refund)" as UC_REFUND
+    }
+
+    ' ---------- 5. Pesanan, Pengiriman & Komplain ----------
+    package "5. Pesanan, Pengiriman & Komplain" {
+        usecase "UC-21\nLihat & Lacak Status Pesanan" as UC_ORD_TRACK
+        usecase "UC-22\nAjukan Pembatalan Pesanan\n(Sebelum Dikemas)" as UC_ORD_CANCEL_BUYER
+        usecase "UC-23\nUnduh / Cetak Invoice (PDF)" as UC_ORD_INV
+        usecase "UC-24\nProses & Kemas Pesanan" as UC_ORD_PROC
+        usecase "UC-25\nTolak Pesanan\n(Sebelum Dikirim)" as UC_ORD_REJECT
+        usecase "UC-26\nInput Kurir & Nomor Resi" as UC_ORD_SHIP
+        usecase "UC-27\nCetak Label Pengiriman (PDF)" as UC_ORD_LABEL
+        usecase "UC-28\nKonfirmasi Pesanan Diterima" as UC_ORD_CONFIRM
+        usecase "UC-29\nSelesaikan Pesanan Otomatis\n(Auto-Complete)" as UC_ORD_AUTO
+        usecase "UC-30\nAjukan Komplain / Retur" as UC_COMP_CREATE
+        usecase "UC-31\nTanggapi Komplain" as UC_COMP_REPLY
+        usecase "UC-32\nPutuskan Sengketa Komplain\n(Teruskan Dana / Refund)" as UC_COMP_DECIDE
+    }
+
+    ' ---------- 6. Ulasan & Rating ----------
+    package "6. Ulasan & Rating Terverifikasi" {
+        usecase "UC-33\nBeri Rating & Ulasan Produk\n(Pesanan Selesai)" as UC_REV_CREATE
+        usecase "UC-34\nBalas Ulasan Pembeli" as UC_REV_REPLY
+        usecase "UC-35\nModerasi Ulasan" as UC_REV_MOD
+    }
+
+    ' ---------- 7. Manajemen Toko UMKM ----------
+    package "7. Manajemen Toko UMKM" {
+        usecase "UC-36\nAjukan Pembukaan Toko UMKM" as UC_STORE_APPLY
+        usecase "UC-37\nKelola Profil & Jam\nOperasional Toko" as UC_STORE_EDIT
+        usecase "UC-38\nKelola Rekening Bank\nPencairan Dana" as UC_STORE_BANK
+        usecase "UC-39\nVerifikasi Pengajuan Toko\n(Setujui / Tolak)" as UC_STORE_VERIFY
+        usecase "UC-40\nTangguhkan / Aktifkan\nKembali Toko" as UC_STORE_SUSPEND
+    }
+
+    ' ---------- 8. Katalog, Kategori & Produk Varian ----------
+    package "8. Katalog, Kategori & Produk Varian" {
+        usecase "UC-41\nKelola Kategori Global\n(Induk - Subkategori)" as UC_CAT_GLOBAL
+        usecase "UC-42\nKelola Produk &\nMulti-Gambar" as UC_PROD_CRUD
+        usecase "UC-43\nKelola Varian (SKU),\nHarga Modal & Status" as UC_PROD_VAR
+        usecase "UC-44\nModerasi / Takedown Produk" as UC_PROD_MOD
+    }
+
+    ' ---------- 9. Inventaris & Mutasi Stok ----------
+    package "9. Inventaris & Mutasi Stok" {
+        usecase "UC-45\nKurangi Stok Atomik\n(Row-Level Locking)" as UC_INV_DEC
+        usecase "UC-46\nKembalikan Stok Otomatis" as UC_INV_RESTORE
+        usecase "UC-47\nKelola Stok Masuk, Rusak\n& Stock Opname" as UC_INV_MANUAL
+        usecase "UC-48\nAtur Batas Minimum Stok &\nPeringatan Stok Menipis" as UC_INV_ALERT
+        usecase "UC-49\nCatat / Lihat Buku Besar\nMutasi Stok" as UC_INV_LOG
+    }
+
+    ' ---------- 10. Promosi, Voucher & Banner ----------
+    package "10. Promosi, Voucher & Banner" {
+        usecase "UC-50\nKelola Voucher Toko" as UC_VOUCHER_STORE
+        usecase "UC-51\nKelola Voucher Platform" as UC_VOUCHER_PLAT
+        usecase "UC-52\nKelola Banner Beranda" as UC_BANNER
+    }
+
+    ' ---------- 11. Keuangan Toko (Escrow) & Pencairan ----------
+    package "11. Keuangan Toko (Escrow) & Pencairan" {
+        usecase "UC-53\nLepas Dana ke Saldo Toko\n(Potong Komisi & Catat Mutasi)" as UC_WALLET_RELEASE
+        usecase "UC-54\nLihat Saldo Escrow &\nRiwayat Mutasi Saldo" as UC_WALLET_VIEW
+        usecase "UC-55\nAjukan Pencairan Dana\n(Withdrawal)" as UC_WD_REQ
+        usecase "UC-56\nVerifikasi & Proses\nPencairan Dana (Unggah Bukti)" as UC_WD_PROC
+    }
+
+    ' ---------- 12. Notifikasi, Pengaturan & Audit Log ----------
+    package "12. Notifikasi, Pengaturan & Audit Log" {
+        usecase "UC-57\nLihat Notifikasi In-App" as UC_NOTIF
+        usecase "UC-58\nKelola Pengaturan Global\n& Tarif Ongkir Lokal" as UC_SETTING
+        usecase "UC-59\nKelola / Suspend\nAkun Pengguna" as UC_USER_MOD
+        usecase "UC-60\nLihat Audit Log Aktivitas" as UC_AUDIT
+    }
+
+    ' ---------- 13. Pelaporan Penjual (LAP-01 s.d. LAP-09) ----------
+    package "13. Pelaporan & Analitik Toko (LAP-01 s.d. LAP-09)" {
+        usecase "LAP-01\nDashboard KPI & Grafik\nKinerja Toko" as UC_LAP01
+        usecase "LAP-02\nLaporan Penjualan per Periode\n(& Estimasi Laba Kotor)" as UC_LAP02
+        usecase "LAP-03\nLaporan Produk Terlaris &\nKurang Laku (Fast/Slow)" as UC_LAP03
+        usecase "LAP-04\nLaporan Performa Penjualan\nper Kategori" as UC_LAP04
+        usecase "LAP-05\nLaporan Posisi Inventaris\n& Stok Menipis" as UC_LAP05
+        usecase "LAP-06\nLaporan Mutasi & Riwayat\nPergerakan Stok" as UC_LAP06
+        usecase "LAP-07\nLaporan Pelanggan &\nLoyalitas Pembeli" as UC_LAP07
+        usecase "LAP-08\nLaporan Arus Kas Saldo,\nKomisi & Pencairan Toko" as UC_LAP08
+        usecase "LAP-09\nLaporan Pembatalan, Retur\n& Komplain Pesanan" as UC_LAP09
+    }
+
+    ' ---------- 14. Pelaporan Admin (LAP-10 s.d. LAP-13) ----------
+    package "14. Pelaporan & Analitik Platform (LAP-10 s.d. LAP-13)" {
+        usecase "LAP-10\nDashboard Eksekutif Platform\n(GMV & Operasional)" as UC_LAP10
+        usecase "LAP-11\nLaporan Pertumbuhan UMKM\n& Peringkat Toko" as UC_LAP11
+        usecase "LAP-12\nLaporan Rekap Transaksi,\nPembayaran & Komisi" as UC_LAP12
+        usecase "LAP-13\nLaporan Rekonsiliasi\nPencairan Dana & Refund" as UC_LAP13
+    }
+
+    ' ---------- Utilitas Ekspor Laporan Bersama ----------
+    package "Format Keluaran Ekspor Laporan" {
+        usecase "EXP-01\nCetak / Ekspor PDF\n(DomPDF)" as UC_EXP_PDF
+        usecase "EXP-02\nEkspor Excel (.xlsx)\n(Maatwebsite/Excel)" as UC_EXP_XLS
+        usecase "EXP-03\nVisualisasi Grafik\n(Chart.js)" as UC_EXP_CHART
+    }
+}
+
+' ======================== RELASI AKTOR -> USE CASE ========================
+
+' Pengunjung (Guest)
+Guest --> UC_REG
+Guest --> UC_LOGIN
+Guest --> UC_HOME
+Guest --> UC_SEARCH
+Guest --> UC_FILTER
+Guest --> UC_PROD_DETAIL
+Guest --> UC_STORE_PUB
+
+' Pembeli (Customer)
+Buyer --> UC_PROFILE
+Buyer --> UC_ADDR
+Buyer --> UC_WISH
+Buyer --> UC_CART
+Buyer --> UC_CHECKOUT
+Buyer --> UC_PAY_INFO
+Buyer --> UC_PAY_UPLOAD
+Buyer --> UC_ORD_TRACK
+Buyer --> UC_ORD_CANCEL_BUYER
+Buyer --> UC_ORD_INV
+Buyer --> UC_ORD_CONFIRM
+Buyer --> UC_COMP_CREATE
+Buyer --> UC_REV_CREATE
+Buyer --> UC_STORE_APPLY
+Buyer --> UC_NOTIF
+
+' Pemilik Toko (Penjual / UMKM)
+Seller --> UC_STORE_EDIT
+Seller --> UC_STORE_BANK
+Seller --> UC_PROD_CRUD
+Seller --> UC_PROD_VAR
+Seller --> UC_INV_MANUAL
+Seller --> UC_INV_ALERT
+Seller --> UC_INV_LOG
+Seller --> UC_VOUCHER_STORE
+Seller --> UC_ORD_PROC
+Seller --> UC_ORD_REJECT
+Seller --> UC_ORD_SHIP
+Seller --> UC_ORD_LABEL
+Seller --> UC_COMP_REPLY
+Seller --> UC_REV_REPLY
+Seller --> UC_WALLET_VIEW
+Seller --> UC_WD_REQ
+Seller --> UC_LAP01
+Seller --> UC_LAP02
+Seller --> UC_LAP03
+Seller --> UC_LAP04
+Seller --> UC_LAP05
+Seller --> UC_LAP06
+Seller --> UC_LAP07
+Seller --> UC_LAP08
+Seller --> UC_LAP09
+
+' Admin Platform
+UC_LOGIN <-- Admin
+UC_PROFILE <-- Admin
+UC_NOTIF <-- Admin
+UC_STORE_VERIFY <-- Admin
+UC_STORE_SUSPEND <-- Admin
+UC_CAT_GLOBAL <-- Admin
+UC_PROD_MOD <-- Admin
+UC_PAY_VERIFY <-- Admin
+UC_REFUND <-- Admin
+UC_COMP_DECIDE <-- Admin
+UC_REV_MOD <-- Admin
+UC_VOUCHER_PLAT <-- Admin
+UC_BANNER <-- Admin
+UC_WD_PROC <-- Admin
+UC_SETTING <-- Admin
+UC_USER_MOD <-- Admin
+UC_AUDIT <-- Admin
+UC_ORD_TRACK <-- Admin
+UC_LAP10 <-- Admin
+UC_LAP11 <-- Admin
+UC_LAP12 <-- Admin
+UC_LAP13 <-- Admin
+
+' Laravel Scheduler (Sistem Otomatis)
+UC_PAY_EXPIRE <-- Scheduler
+UC_ORD_AUTO <-- Scheduler
+
+' ======================== RELASI <<include>> & <<extend>> ========================
+
+' Storefront
+UC_FILTER ..> UC_SEARCH : <<extend>>
+
+' Checkout & Stok
+UC_CHECKOUT ..> UC_SHIP_CALC : <<include>>
+UC_CHECKOUT ..> UC_SNAPSHOT : <<include>>
+UC_CHECKOUT ..> UC_INV_DEC : <<include>>
+UC_APPLY_VOUCHER ..> UC_CHECKOUT : <<extend>>
+UC_INV_DEC ..> UC_INV_LOG : <<include>>
+
+' Pembatalan, Penolakan & Auto-Expired -> Kembalikan Stok
+UC_ORD_CANCEL_BUYER ..> UC_INV_RESTORE : <<include>>
+UC_ORD_REJECT ..> UC_INV_RESTORE : <<include>>
+UC_ORD_REJECT ..> UC_REFUND : <<extend>>
+UC_PAY_EXPIRE ..> UC_INV_RESTORE : <<include>>
+UC_INV_RESTORE ..> UC_INV_LOG : <<include>>
+UC_INV_MANUAL ..> UC_INV_LOG : <<include>>
+
+' Penyelesaian Pesanan & Komplain -> Escrow Saldo / Refund
+UC_ORD_CONFIRM ..> UC_WALLET_RELEASE : <<include>>
+UC_ORD_AUTO ..> UC_WALLET_RELEASE : <<include>>
+UC_COMP_DECIDE ..> UC_WALLET_RELEASE : <<extend>>
+UC_COMP_DECIDE ..> UC_REFUND : <<extend>>
+
+' Verifikasi Admin & Audit Log
+UC_PAY_VERIFY ..> UC_AUDIT : <<include>>
+UC_STORE_VERIFY ..> UC_AUDIT : <<include>>
+UC_STORE_SUSPEND ..> UC_AUDIT : <<include>>
+UC_PROD_MOD ..> UC_AUDIT : <<include>>
+UC_WD_PROC ..> UC_AUDIT : <<include>>
+UC_COMP_DECIDE ..> UC_AUDIT : <<include>>
+
+' Ekspor PDF & Excel untuk LAP-02..09 & LAP-11..13
+UC_EXP_PDF ..> UC_LAP02 : <<extend>>
+UC_EXP_PDF ..> UC_LAP03 : <<extend>>
+UC_EXP_PDF ..> UC_LAP04 : <<extend>>
+UC_EXP_PDF ..> UC_LAP05 : <<extend>>
+UC_EXP_PDF ..> UC_LAP06 : <<extend>>
+UC_EXP_PDF ..> UC_LAP07 : <<extend>>
+UC_EXP_PDF ..> UC_LAP08 : <<extend>>
+UC_EXP_PDF ..> UC_LAP09 : <<extend>>
+UC_EXP_PDF ..> UC_LAP11 : <<extend>>
+UC_EXP_PDF ..> UC_LAP12 : <<extend>>
+UC_EXP_PDF ..> UC_LAP13 : <<extend>>
+
+UC_EXP_XLS ..> UC_LAP02 : <<extend>>
+UC_EXP_XLS ..> UC_LAP03 : <<extend>>
+UC_EXP_XLS ..> UC_LAP04 : <<extend>>
+UC_EXP_XLS ..> UC_LAP05 : <<extend>>
+UC_EXP_XLS ..> UC_LAP06 : <<extend>>
+UC_EXP_XLS ..> UC_LAP07 : <<extend>>
+UC_EXP_XLS ..> UC_LAP08 : <<extend>>
+UC_EXP_XLS ..> UC_LAP09 : <<extend>>
+UC_EXP_XLS ..> UC_LAP11 : <<extend>>
+UC_EXP_XLS ..> UC_LAP12 : <<extend>>
+UC_EXP_XLS ..> UC_LAP13 : <<extend>>
+
+' Visualisasi Grafik (Chart.js) untuk 10 Laporan
+UC_LAP01 ..> UC_EXP_CHART : <<include>>
+UC_LAP02 ..> UC_EXP_CHART : <<include>>
+UC_LAP03 ..> UC_EXP_CHART : <<include>>
+UC_LAP04 ..> UC_EXP_CHART : <<include>>
+UC_LAP07 ..> UC_EXP_CHART : <<include>>
+UC_LAP08 ..> UC_EXP_CHART : <<include>>
+UC_LAP09 ..> UC_EXP_CHART : <<include>>
+UC_LAP10 ..> UC_EXP_CHART : <<include>>
+UC_LAP11 ..> UC_EXP_CHART : <<include>>
+UC_LAP12 ..> UC_EXP_CHART : <<include>>
+
+' ======================== CATATAN ========================
+note bottom of Seller
+  Setiap akses data toko dibatasi
+  oleh Laravel Middleware (RBAC)
+  dan Policy (anti-IDOR) sehingga
+  penjual hanya mengakses tokonya.
+end note
+
+note bottom of Admin
+  Stretch Goals (opsional v1.1):
+  - Payment Gateway Midtrans Snap
+  - Laporan Efektivitas Voucher (FR-REP-08)
+  - Notifikasi Email SMTP & Reset Password
+end note
+
+@enduml

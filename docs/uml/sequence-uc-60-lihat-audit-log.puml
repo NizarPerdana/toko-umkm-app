@@ -1,0 +1,39 @@
+@startuml sequence-uc-60-lihat-audit-log
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-60: Lihat Audit Log Aktivitas**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/audit-logs)" as View
+control "AuditLogService /\nAdminAuditLogController" as Ctrl
+control "RoleMiddleware\n(role:admin)" as Mw
+entity "AuditLog\n(Immutable Model)" as Model
+database "MySQL\n(audit_logs, users)" as DB
+
+alt Mode = Pencatatan Otomatis dari Aksi Sensitif
+  Ctrl -> Model : AuditLog::create(user_id, action, auditable_type,\nauditable_id, old_values, new_values, ip_address, user_agent)
+  activate Model
+  Model -> DB : INSERT INTO audit_logs (...) [append-only]
+  DB --> Model : Record ID
+  Model --> Ctrl : AuditLog
+  deactivate Model
+else Mode = Peninjauan oleh Admin
+  Admin -> Ctrl : GET /admin/audit-logs?actor=&action=&entity=&from=&to=
+  activate Ctrl
+  Ctrl -> Mw : Verifikasi role:admin
+  Mw --> Ctrl : Allowed
+  Ctrl -> Model : filter(params)->with('user')->latest()->paginate()
+  activate Model
+  Model -> DB : SELECT audit_logs JOIN users (urut terbaru)
+  DB --> Model : Paginator log
+  Model --> Ctrl : Collection
+  deactivate Model
+  Ctrl --> View : Render daftar audit log + modal diff (old_values vs new_values)
+  View --> Admin : Tampilkan jejak aktivitas sistem
+  deactivate Ctrl
+end
+@enduml

@@ -1,0 +1,44 @@
+@startuml sequence-uc-37-kelola-profil-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-37: Kelola Profil & Jam Operasional Toko**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/store/edit)" as View
+control "SellerStore\nController" as Ctrl
+control "EnsureStoreIsActive &\nUpdateStoreRequest" as Guard
+collections "Laravel Storage\n(public/stores)" as Storage
+entity "Store\n(Model)" as Model
+database "MySQL\n(stores)" as DB
+
+Seller -> Ctrl : GET /seller/store/edit
+activate Ctrl
+Ctrl -> Guard : Cek kepemilikan & status toko = active
+Ctrl --> View : Render form profil toko, jam operasional, & status buka/libur
+deactivate Ctrl
+
+Seller -> Ctrl : PUT /seller/store (info, logo?, banner?, jam operasional, is_open)
+activate Ctrl
+Ctrl -> Guard : validate() [MIME gambar <= 2 MB, format jam valid]
+activate Guard
+alt Validasi gagal
+  Guard --> Ctrl : ValidationException
+  Ctrl --> View : Redirect back + pesan error
+else Validasi lolos
+  Guard --> Ctrl : Validated
+  alt Ada logo / banner baru
+    Ctrl -> Storage : delete(file lama) & storeAs(uuid, file baru)
+    Storage --> Ctrl : Paths baru
+  end
+  Ctrl -> Model : update(validated)
+  Model -> DB : UPDATE stores SET ... WHERE id=?
+  Ctrl --> View : Redirect back + flash "Profil toko berhasil diperbarui"
+  View --> Seller : Tampilkan perubahan profil toko
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

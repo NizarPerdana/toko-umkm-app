@@ -1,0 +1,52 @@
+@startuml activity-uc-29-auto-complete-pesanan
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-29: Selesaikan Pesanan Otomatis (Auto-Complete)**
+
+|Laravel Scheduler|
+start
+:Menjalankan command terjadwal harian\n`php artisan orders:auto-complete`;
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT `orders` WHERE `status = dikirim`\nAND `auto_complete_at <= NOW()`\nAND tidak memiliki komplain berstatus aktif;
+
+|Sistem (Laravel)|
+if (Ditemukan pesanan memenuhi syarat?) then (Tidak)
+  :Catat log "0 pesanan selesai otomatis";
+  stop
+else (Ya)
+  repeat
+    :Ambil 1 pesanan berikutnya;
+    |Basis Data (MySQL)|
+    :Mulai `DB::transaction()`;
+    :Lock baris `orders` (`lockForUpdate()`);
+    |Sistem (Laravel)|
+    if (Masih `dikirim` & tanpa komplain aktif?) then (Ya)
+      |Basis Data (MySQL)|
+      :UPDATE `orders` SET `status = selesai`,\n`completed_at = NOW()`, `is_auto_completed = true`;
+      :INSERT `order_status_histories` (catatan: Auto-Complete);
+      |Sistem (Laravel)|
+      :Panggil `WalletService::releaseOrderFunds()` (UC-53);
+      |Basis Data (MySQL)|
+      :COMMIT transaksi;
+      |Sistem (Laravel)|
+      :Kirim notifikasi ke Pembeli & Penjual;
+    else (Tidak)
+      |Basis Data (MySQL)|
+      :ROLLBACK / lewati pesanan;
+    endif
+  repeat while (Masih ada pesanan lain?) is (Ya) not (Tidak)
+  :Catat total pesanan diselesaikan otomatis ke log;
+  stop
+endif
+@enduml

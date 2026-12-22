@@ -1,0 +1,45 @@
+@startuml sequence-uc-21-lihat-lacak-pesanan
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-21: Lihat & Lacak Status Pesanan**
+
+actor "Pembeli /\nAdmin Platform" as User
+boundary "Blade View\n(orders/index & show)" as View
+control "OrderController" as Ctrl
+control "OrderPolicy" as Policy
+entity "Order / OrderItem /\nOrderStatusHistory" as Model
+database "MySQL\n(orders, histories, complaints)" as DB
+
+User -> Ctrl : GET /orders?status=&q=
+activate Ctrl
+alt Filter status atau pencarian invoice diisi
+  Ctrl -> Ctrl : Terapkan scope status & keyword invoice
+end
+Ctrl -> Model : Scope sesuai peran (Pembeli: user_id; Admin: semua toko)\nwith(['store','items','payment'])->paginate()
+Model -> DB : SELECT orders + eager loading
+DB --> Model : Paginator orders
+Ctrl --> View : Render daftar pesanan
+deactivate Ctrl
+
+User -> Ctrl : GET /orders/{order}
+activate Ctrl
+Ctrl -> Policy : authorize('view', order)
+activate Policy
+alt Akses ditolak (bukan pemilik / bukan admin)
+  Policy --> Ctrl : 403 Forbidden
+  Ctrl --> View : Render HTTP 403
+else Akses diizinkan
+  Policy --> Ctrl : Allowed
+  Ctrl -> Model : Load order_items, payment, status_histories (asc), complaint
+  Model -> DB : SELECT detail lengkap & lini masa status
+  DB --> Model : Detail pesanan
+  Ctrl --> View : Render rincian biaya, snapshot alamat, kurir/resi,\nlini masa, & tombol aksi sesuai status
+  View --> User : Tampilkan detail pelacakan pesanan
+end
+deactivate Policy
+deactivate Ctrl
+@enduml

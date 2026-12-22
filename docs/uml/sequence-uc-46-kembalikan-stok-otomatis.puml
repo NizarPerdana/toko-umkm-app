@@ -1,0 +1,38 @@
+@startuml sequence-uc-46-kembalikan-stok-otomatis
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-46: Kembalikan Stok Otomatis**
+
+control "OrderWorkflowService /\nExpireCommand" as Caller
+control "InventoryService" as Svc
+entity "OrderItem / Product /\nStockMovement" as Model
+database "MySQL InnoDB" as DB
+
+Caller -> Svc : restoreStock(order)
+activate Svc
+Svc -> Model : order->items()->get()
+Model -> DB : SELECT * FROM order_items WHERE order_id = ?
+DB --> Model : Daftar item pesanan
+
+loop Untuk setiap item pesanan
+  Svc -> DB : SELECT stock FROM product_variants/products WITH TRASHED FOR UPDATE
+  DB --> Svc : Row / null
+
+  alt Produk atau varian masih ada (termasuk soft deleted)
+    Svc -> Svc : stockAfter = stockBefore + qty
+    Svc -> Model : update(['stock' => stockAfter])
+    Model -> DB : UPDATE product_variants/products SET stock=? WHERE id=?
+    Svc -> Model : Catat mutasi tipe 'cancel_return' (UC-49)
+    Model -> DB : INSERT INTO stock_movements (type='cancel_return', qty_change=+qty, ref=invoice)
+  else Record sudah tidak ditemukan
+    Svc -> Svc : Log::warning("Item tidak ditemukan saat restore stok")
+  end
+end
+
+Svc --> Caller : return true
+deactivate Svc
+@enduml

@@ -1,0 +1,43 @@
+@startuml activity-uc-21-lihat-lacak-pesanan
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-21: Lihat & Lacak Status Pesanan**
+
+|Pembeli / Admin Platform|
+start
+:Membuka menu "Pesanan Saya" (Pembeli)\natau "Semua Pesanan" (Admin);
+
+|Sistem (Laravel)|
+if (Filter tab status / pencarian invoice?) then (Ya)
+  :Terapkan filter status (menunggu bayar, diproses,\ndikemas, dikirim, selesai, dibatalkan, komplain)\ndan/atau kata kunci nomor invoice;
+endif
+|Basis Data (MySQL)|
+:SELECT daftar `orders` sesuai hak akses peran\n(Pembeli: `user_id` sendiri; Admin: lintas toko)\nwith `store`, `items`, `payment`;
+|Sistem (Laravel)|
+:Tampilkan daftar pesanan berhalaman (pagination);
+
+|Pembeli / Admin Platform|
+:Memilih 1 pesanan untuk melihat detail;
+
+|Sistem (Laravel)|
+:Cek otorisasi via OrderPolicy;
+if (Akses diizinkan?) then (Tidak)
+  :Kembalikan HTTP 403 Forbidden;
+  stop
+else (Ya)
+  |Basis Data (MySQL)|
+  :Ambil detail `orders`, `order_items`, `payments`,\n`order_status_histories` (urut kronologis),\ndan `order_complaints` (jika ada);
+  |Sistem (Laravel)|
+  :Tampilkan ringkasan biaya, snapshot alamat,\nkurir & nomor resi, lini masa status,\nserta tombol aksi kontekstual sesuai status;
+  stop
+endif
+@enduml

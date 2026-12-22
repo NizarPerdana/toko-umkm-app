@@ -1,0 +1,51 @@
+@startuml sequence-uc-39-verifikasi-pengajuan-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-39: Verifikasi Pengajuan Toko (Setujui / Tolak)**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/stores/pending)" as View
+control "AdminStore\nController" as Ctrl
+control "AuditLogService" as Audit
+entity "Store /\nStoreWallet" as Model
+database "MySQL InnoDB" as DB
+
+Admin -> Ctrl : GET /admin/stores/{store}
+activate Ctrl
+Ctrl -> DB : SELECT detail pengajuan toko, user, & dokumen opsional
+Ctrl --> View : Render tinjauan kelayakan toko
+deactivate Ctrl
+
+Admin -> Ctrl : POST /admin/stores/{store}/verify (decision, rejection_reason?)
+activate Ctrl
+alt decision = approve (Setujui)
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : store->update(status='active', verified_by, verified_at=now())
+  Model -> DB : UPDATE stores SET status='active', ... WHERE id=?
+  Ctrl -> Model : StoreWallet::firstOrCreate(store_id, 0, 0, 0)
+  Model -> DB : INSERT INTO store_wallets (available=0, pending=0, held=0)
+  Ctrl -> Audit : record('store.approved', ...) (UC-60)
+  Audit -> DB : INSERT INTO audit_logs (...)
+  Ctrl -> DB : COMMIT
+  Ctrl -> DB : INSERT notification "Toko Disetujui!" ke pemilik
+  Ctrl --> View : Redirect back + flash "Toko disetujui"
+else decision = reject (Tolak)
+  alt Alasan penolakan kosong
+    Ctrl --> View : Redirect back + error "Alasan wajib diisi"
+  else Alasan terisi
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> Model : store->update(status='rejected', rejection_reason)
+    Model -> DB : UPDATE stores SET status='rejected', rejection_reason=? WHERE id=?
+    Ctrl -> Audit : record('store.rejected', ...) (UC-60)
+    Audit -> DB : INSERT INTO audit_logs (...)
+    Ctrl -> DB : COMMIT
+    Ctrl -> DB : INSERT notification penolakan + alasan ke pemilik (UC-36)
+    Ctrl --> View : Redirect back + flash "Pengajuan ditolak"
+  end
+end
+deactivate Ctrl
+@enduml

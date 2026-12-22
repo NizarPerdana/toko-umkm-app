@@ -1,0 +1,39 @@
+@startuml sequence-lap-04-laporan-performa-kategori
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-04: Laporan Performa Penjualan per Kategori**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View +\nChart.js" as View
+control "SellerReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(categories, products, order_items, orders)" as DB
+
+Seller -> Ctrl : GET /seller/reports/categories?from=&to=
+activate Ctrl
+Ctrl -> Svc : getCategoryPerformanceReport(store.id, filter)
+activate Svc
+Svc -> DB : GROUP BY category_id: jumlah produk aktif, qty terjual,\ntotal omzet, % kontribusi terhadap omzet toko
+DB --> Svc : Dataset per kategori
+Svc --> Ctrl : Dataset laporan + chart series
+deactivate Svc
+Ctrl --> View : Render tabel kategori & Doughnut/Pie Chart (EXP-03)
+
+alt Ekspor = PDF
+  Seller -> Ctrl : GET /seller/reports/categories/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Seller : Download PDF
+else Ekspor = Excel (.xlsx)
+  Seller -> Ctrl : GET /seller/reports/categories/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Seller : Download .xlsx
+else Selesai
+  View --> Seller : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

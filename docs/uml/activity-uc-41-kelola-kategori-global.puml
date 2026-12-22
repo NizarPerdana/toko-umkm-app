@@ -1,0 +1,55 @@
+@startuml activity-uc-41-kelola-kategori-global
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-41: Kelola Kategori Global (Induk - Subkategori)**
+
+|Admin Platform|
+start
+:Membuka menu "Kategori Produk Global";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT hierarki kategori (`parent_id` self-relation)\nbeserta jumlah produk per kategori;
+|Sistem (Laravel)|
+:Tampilkan pohon/tabel kategori global;
+
+|Admin Platform|
+if (Pilih aksi?) then (Tambah / Ubah Kategori)
+  :Mengisi nama kategori, slug otomatis/manual,\ninduk kategori (opsional), ikon/gambar, status aktif;
+  |Sistem (Laravel)|
+  :Validasi via CategoryRequest\n(slug unik, parent bukan dirinya sendiri);
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error validasi;
+    stop
+  else (Ya)
+    :Simpan gambar ikon (jika ada) di Storage;
+    |Basis Data (MySQL)|
+    :INSERT atau UPDATE tabel `categories`;
+    |Sistem (Laravel)|
+    :Hapus cache menu kategori & tampilkan pesan sukses;
+    stop
+  endif
+else (Hapus / Nonaktifkan)
+  :Menekan "Hapus" pada kategori;
+  |Basis Data (MySQL)|
+  :Cek apakah masih memiliki subkategori atau produk aktif;
+  if (Masih digunakan?) then (Ya)
+    :Tolak hapus permanen & sarankan nonaktifkan/pindah produk;
+    stop
+  else (Tidak)
+    :DELETE / Soft delete baris `categories`;
+    |Sistem (Laravel)|
+    :Hapus cache menu kategori & tampilkan pesan sukses;
+    stop
+  endif
+endif
+@enduml

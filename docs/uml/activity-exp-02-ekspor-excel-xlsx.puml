@@ -1,0 +1,36 @@
+@startuml activity-exp-02-ekspor-excel-xlsx
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — EXP-02: Ekspor Excel .xlsx (Maatwebsite/Excel)**
+
+|Pengguna (Penjual / Admin)|
+start
+:Menekan tombol "Ekspor Excel (.xlsx)" pada laporan\n(LAP-02 s.d. LAP-09 atau LAP-11 s.d. LAP-13);
+
+|Sistem (Laravel)|
+:Verifikasi otorisasi peran & kepemilikan `store_id`;
+:Validasi parameter filter yang sedang aktif;
+:Ambil dataset dari `ReportService`;
+
+if (Data laporan ditemukan?) then (Tidak)
+  :Kembalikan peringatan "Tidak ada data untuk diekspor";
+  stop
+else (Ya)
+  :Inisialisasi class Export turunan `BaseReportExport`\n(`FromCollection`, `WithHeadings`, `WithStyles`, `WithColumnFormatting`);
+  :Format header tebal, lebar kolom otomatis, format mata uang Rupiah,\ntanggal, serta baris **TOTAL** di bagian bawah tabel;
+  :Generate berkas `.xlsx` melalui `Excel::download(...)`;
+  :Kirim berkas `{nama-laporan}-{periode}.xlsx` ke browser;
+  |Pengguna (Penjual / Admin)|
+  :Menyimpan & mengolah laporan di Microsoft Excel / Calc;
+  stop
+endif
+@enduml

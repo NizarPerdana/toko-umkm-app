@@ -1,0 +1,53 @@
+@startuml activity-uc-19-batalkan-tagihan-kedaluwarsa
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-19: Batalkan Tagihan Kedaluwarsa (Auto-Expired)**
+
+|Laravel Scheduler|
+start
+:Menjalankan command terjadwal\n`php artisan orders:expire-unpaid` (tiap 5-15 menit);
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT `payments` WHERE `status = unpaid`\nAND `expired_at < NOW()`;
+
+|Sistem (Laravel)|
+if (Ditemukan tagihan kedaluwarsa?) then (Tidak)
+  :Catat log ringkas "0 tagihan kedaluwarsa";
+  stop
+else (Ya)
+  repeat
+    :Ambil 1 tagihan kedaluwarsa berikutnya;
+    |Basis Data (MySQL)|
+    :Mulai `DB::transaction()`;
+    :Lock baris `payments` (`lockForUpdate()`);
+    |Sistem (Laravel)|
+    if (Masih berstatus `unpaid`?) then (Ya)
+      |Basis Data (MySQL)|
+      :UPDATE `payments` SET `status = expired`;
+      :UPDATE seluruh `orders` dalam grup\nSET `status = dibatalkan`, alasan = "Batas waktu bayar habis";
+      :INSERT `order_status_histories` tiap pesanan;
+      |Sistem (Laravel)|
+      :Kembalikan stok otomatis & catat `stock_movements` (UC-46);
+      |Basis Data (MySQL)|
+      :COMMIT transaksi;
+      |Sistem (Laravel)|
+      :Kirim notifikasi pembatalan otomatis ke Pembeli;
+    else (Tidak - sudah berubah)
+      |Basis Data (MySQL)|
+      :ROLLBACK / lewati transaksi ini;
+    endif
+  repeat while (Masih ada tagihan kedaluwarsa lain?) is (Ya) not (Tidak)
+  :Catat jumlah tagihan yang berhasil dibatalkan ke log;
+  stop
+endif
+@enduml

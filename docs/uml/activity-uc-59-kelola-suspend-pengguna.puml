@@ -1,0 +1,50 @@
+@startuml activity-uc-59-kelola-suspend-pengguna
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-59: Kelola / Suspend Akun Pengguna**
+
+|Admin Platform|
+start
+:Membuka menu "Manajemen Pengguna";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT daftar `users` (filter role, status, pencarian nama/email)\nbeserta ringkasan transaksi & status toko terkait;
+|Sistem (Laravel)|
+:Tampilkan daftar pengguna berhalaman;
+
+|Admin Platform|
+:Memilih 1 akun pengguna (bukan akun admin sendiri);
+if (Tindakan?) then (Suspend Akun)
+  :Mengisi alasan penangguhan & menekan "Suspend";
+  |Sistem (Laravel)|
+  :Validasi bukan akun sendiri / super admin lain;
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :UPDATE `users` SET `status = suspended`, `suspend_reason`;
+  :INSERT jejak ke `audit_logs` (UC-60);
+  :COMMIT transaksi;
+  |Sistem (Laravel)|
+  :Pengguna tidak dapat login pada sesi berikutnya (UC-02);
+  stop
+else (Aktifkan Kembali Akun)
+  :Menekan "Aktifkan Kembali";
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :UPDATE `users` SET `status = active`, `suspend_reason = NULL`;
+  :INSERT jejak ke `audit_logs` (UC-60);
+  :COMMIT transaksi;
+  |Sistem (Laravel)|
+  :Tampilkan pesan "Akun pengguna berhasil diaktifkan";
+  stop
+endif
+@enduml

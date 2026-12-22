@@ -1,0 +1,37 @@
+@startuml sequence-uc-49-buku-besar-mutasi-stok
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-49: Catat / Lihat Buku Besar Mutasi Stok**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/stock-movements)" as View
+control "InventoryService /\nSellerInventoryController" as Ctrl
+entity "StockMovement\n(Immutable Model)" as Model
+database "MySQL\n(stock_movements, products, users)" as DB
+
+alt Mode = Pencatatan Otomatis (Immutable)
+  Ctrl -> Model : StockMovement::create(product_id, variant_id, type,\nqty_change, stock_before, stock_after, ref, reason, created_by)
+  activate Model
+  Model -> DB : INSERT INTO stock_movements (...) [append-only]
+  DB --> Model : Record ID
+  Model --> Ctrl : StockMovement
+  deactivate Model
+else Mode = Peninjauan oleh Penjual
+  Seller -> Ctrl : GET /seller/stock-movements?sku=&type=&from=&to=
+  activate Ctrl
+  Ctrl -> Ctrl : Validasi filter & terapkan scope store_id penjual
+  Ctrl -> Model : filter(params)->with(['product','variant','creator'])->latest()->paginate()
+  activate Model
+  Model -> DB : SELECT stock_movements JOIN products, variants, users
+  DB --> Model : Paginator mutasi stok
+  Model --> Ctrl : Collection
+  deactivate Model
+  Ctrl --> View : Render tabel riwayat mutasi stok & pintas ke LAP-06
+  View --> Seller : Tampilkan buku besar pergerakan stok
+  deactivate Ctrl
+end
+@enduml

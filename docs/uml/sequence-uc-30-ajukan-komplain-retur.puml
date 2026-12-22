@@ -1,0 +1,50 @@
+@startuml sequence-uc-30-ajukan-komplain-retur
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-30: Ajukan Komplain / Retur**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/orders/complaint)" as View
+control "ComplaintController" as Ctrl
+control "OrderPolicy &\nComplaintRequest" as Guard
+collections "Laravel Storage\n(local/complaints)" as Storage
+entity "OrderComplaint /\nOrder / History" as Model
+database "MySQL InnoDB" as DB
+
+Buyer -> Ctrl : POST /orders/{order}/complaints (reason, description, evidence_photo)
+activate Ctrl
+Ctrl -> Guard : authorize('complain', order) [status='dikirim' & tanpa komplain aktif]
+activate Guard
+alt Tidak memenuhi syarat komplain
+  Guard --> Ctrl : Denied / InvalidState
+  Ctrl --> View : Redirect back + pesan syarat komplain
+else Memenuhi syarat
+  Ctrl -> Guard : validate() [JPG/PNG, maks 3 MB]
+  alt Validasi gagal
+    Guard --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors
+  else Validasi lolos
+    Ctrl -> Storage : storeAs(uuid, evidence_photo)
+    Storage --> Ctrl : evidence_path
+
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> Model : OrderComplaint::create(order_id, reason, desc, evidence_path, status='open')
+    Model -> DB : INSERT INTO order_complaints (...)
+    Ctrl -> Model : order->update(['status' => 'komplain'])
+    Model -> DB : UPDATE orders SET status='komplain' WHERE id=?
+    Ctrl -> Model : OrderStatusHistory::create(order_id, 'komplain')
+    Model -> DB : INSERT INTO order_status_histories (...)
+    Ctrl -> DB : COMMIT
+
+    Ctrl -> DB : INSERT notifications ke Penjual & Admin Platform
+    Ctrl --> View : Redirect back + flash "Komplain diajukan, dana ditahan"
+    View --> Buyer : Tampilkan status Komplain
+  end
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

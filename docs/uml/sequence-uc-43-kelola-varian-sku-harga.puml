@@ -1,0 +1,62 @@
+@startuml sequence-uc-43-kelola-varian-sku-harga
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-43: Kelola Varian (SKU), Harga Modal & Status**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/products/variants)" as View
+control "SellerVariant\nController" as Ctrl
+control "ProductPolicy &\nVariantRequest" as Guard
+entity "ProductVariant /\nProduct / StockMovement" as Model
+database "MySQL InnoDB" as DB
+
+Seller -> Ctrl : GET /seller/products/{product}/variants
+activate Ctrl
+Ctrl -> Guard : authorize('update', product)
+Ctrl -> DB : SELECT * FROM product_variants WHERE product_id=?
+Ctrl --> View : Render tabel varian, SKU, harga jual/modal, stok, & status
+deactivate Ctrl
+
+alt Aksi = Tambah / Ubah Varian
+  Seller -> Ctrl : POST/PUT /seller/products/{product}/variants
+  activate Ctrl
+  Ctrl -> Guard : validate() [SKU unik, harga > 0, berat > 0]
+  alt Validasi gagal
+    Guard --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors
+  else Validasi lolos
+    Ctrl -> DB : BEGIN TRANSACTION
+    alt Varian baru dengan stok awal > 0
+      Ctrl -> Model : ProductVariant::create(data + initial_stock)
+      Model -> DB : INSERT INTO product_variants (...)
+      Ctrl -> Model : StockMovement::create(type='in', qty=initial_stock)
+      Model -> DB : INSERT INTO stock_movements (...)
+    else Ubah varian existing
+      Ctrl -> Model : update(data tanpa menimpa stok langsung)
+      Model -> DB : UPDATE product_variants SET ... WHERE id=?
+    end
+    Ctrl -> Model : Sinkronisasi has_variants & min/max price di products
+    Model -> DB : UPDATE products SET has_variants=1, ...
+    Ctrl -> DB : COMMIT
+    Ctrl --> View : Redirect back + flash "Varian berhasil disimpan"
+  end
+  deactivate Ctrl
+else Aksi = Nonaktifkan / Hapus Varian
+  Seller -> Ctrl : DELETE /seller/products/{product}/variants/{variant}
+  activate Ctrl
+  Ctrl -> DB : SELECT COUNT(*) FROM order_items WHERE variant_id=? (BR-06)
+  alt Pernah ditransaksikan
+    Ctrl -> Model : update(is_active=false) + soft delete
+    Model -> DB : UPDATE product_variants SET is_active=0, deleted_at=NOW()
+  else Belum pernah ditransaksikan
+    Ctrl -> Model : delete()
+    Model -> DB : DELETE FROM product_variants WHERE id=?
+  end
+  Ctrl --> View : Redirect back + flash "Varian diperbarui"
+  deactivate Ctrl
+end
+@enduml

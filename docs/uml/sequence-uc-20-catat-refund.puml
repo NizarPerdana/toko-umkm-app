@@ -1,0 +1,51 @@
+@startuml sequence-uc-20-catat-refund
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-20: Catat Pengembalian Dana (Refund)**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/refunds)" as View
+control "AdminRefund\nController" as Ctrl
+control "RefundRequest" as Req
+collections "Laravel Storage\n(local/refund-proofs)" as Storage
+control "WalletService &\nAuditLogService" as Svc
+database "MySQL InnoDB\n(refunds, wallets, audit_logs)" as DB
+
+Admin -> Ctrl : GET /admin/refunds/{refund}
+activate Ctrl
+Ctrl -> DB : SELECT refund, order, payment, rekening tujuan
+Ctrl --> View : Render detail permintaan refund
+deactivate Ctrl
+
+Admin -> Ctrl : POST /admin/refunds/{refund}/complete\n(amount, transfer_reference, proof_file)
+activate Ctrl
+Ctrl -> Req : validate() [MIME jpg/png/pdf <= 5 MB, amount <= nilai bayar]
+activate Req
+alt Validasi gagal
+  Req --> Ctrl : ValidationException
+  Ctrl --> View : Redirect back + pesan error
+else Validasi lolos
+  Req --> Ctrl : Validated
+  Ctrl -> Storage : storeAs(uuid, proof_file)
+  Storage --> Ctrl : proof_path
+
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> DB : UPDATE refunds SET status='completed', amount, ref, proof_path, processed_by
+  Ctrl -> Svc : recordRefundDeduction(refund) (kurangi pending_balance & catat mutasi 'refund')
+  Svc -> DB : UPDATE store_wallets & INSERT wallet_transactions
+  Ctrl -> DB : UPDATE status refund pada payments / orders terkait
+  Ctrl -> Svc : AuditLogService::record('refund.completed', ...) (UC-60)
+  Svc -> DB : INSERT INTO audit_logs (...)
+  Ctrl -> DB : COMMIT
+
+  Ctrl -> DB : INSERT notifications (Pembeli: dana dikirim, Penjual: penyesuaian)
+  Ctrl --> View : Redirect /admin/refunds + flash "Refund selesai"
+  View --> Admin : Tampilkan status refund selesai
+end
+deactivate Req
+deactivate Ctrl
+@enduml

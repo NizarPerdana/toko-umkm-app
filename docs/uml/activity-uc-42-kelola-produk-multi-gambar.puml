@@ -1,0 +1,58 @@
+@startuml activity-uc-42-kelola-produk-multi-gambar
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-42: Kelola Produk & Multi-Gambar**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Produk Saya";
+
+|Sistem (Laravel)|
+:Cek status toko = `active` (EnsureStoreIsActive);
+:Tampilkan daftar produk dengan pencarian & filter status;
+
+|Pemilik Toko (Penjual)|
+if (Pilih aksi?) then (Tambah / Ubah Produk)
+  :Mengisi nama, kategori global, deskripsi, kondisi,\nmin. pembelian, berat (gram), harga dasar,\nharga modal (opsional), status (aktif/draf);
+  :Mengunggah beberapa foto, mengatur urutan,\n& menentukan foto utama (thumbnail);
+  :Menekan "Simpan Produk";
+  |Sistem (Laravel)|
+  :Validasi via ProductRequest\n(setiap gambar jpg/png/webp, maks. 2 MB, harga > 0);
+  if (Validasi lolos?) then (Tidak)
+    :Tampilkan pesan error per kolom;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :Mulai `DB::transaction()`;
+    :INSERT / UPDATE tabel `products` (generate slug unik);
+    :Simpan berkas foto baru (UUID) ke Storage\n& INSERT/UPDATE `product_images` (`is_primary`, `sort_order`);
+    :COMMIT transaksi;
+    |Sistem (Laravel)|
+    :Arahkan ke tab pengelolaan Varian / SKU (UC-43)\natau daftar produk dengan pesan sukses;
+    stop
+  endif
+else (Hapus / Arsipkan Produk)
+  :Menekan "Hapus" pada produk;
+  |Sistem (Laravel)|
+  :Cek otorisasi ProductPolicy (`store_id` cocok);
+  |Basis Data (MySQL)|
+  :Cek apakah produk pernah ada di `order_items` (BR-06);
+  if (Pernah ditransaksikan?) then (Ya)
+    :Soft delete / ubah status = `archived`\n(demi integritas laporan historis);
+  else (Belum)
+    :Soft delete / DELETE produk & foto terkait;
+  endif
+  |Sistem (Laravel)|
+  :Tampilkan pesan "Produk berhasil dihapus/diarsipkan";
+  stop
+endif
+@enduml

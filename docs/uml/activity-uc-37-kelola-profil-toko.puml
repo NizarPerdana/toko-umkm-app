@@ -1,0 +1,42 @@
+@startuml activity-uc-37-kelola-profil-toko
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-37: Kelola Profil & Jam Operasional Toko**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Pengaturan Toko";
+
+|Sistem (Laravel)|
+:Cek otorisasi kepemilikan & status toko aktif (Policy);
+:Tampilkan data toko saat ini\n(nama, deskripsi, logo, banner, alamat asal,\nno. kontak, jam buka-tutup, status buka/libur sementara);
+
+|Pemilik Toko (Penjual)|
+:Memperbarui informasi / mengunggah logo atau banner baru\ndan mengatur jadwal operasional;
+:Menekan "Simpan Perubahan";
+
+|Sistem (Laravel)|
+:Validasi via UpdateStoreRequest\n(MIME gambar valid, maks. 2 MB, format jam valid);
+if (Validasi lolos?) then (Tidak)
+  :Tampilkan pesan error validasi;
+  stop
+else (Ya)
+  if (Ada unggahan logo/banner baru?) then (Ya)
+    :Hapus berkas lama & simpan berkas baru (UUID) di Storage;
+  endif
+  |Basis Data (MySQL)|
+  :UPDATE tabel `stores` dengan data terbaru;
+  |Sistem (Laravel)|
+  :Tampilkan pesan "Profil toko berhasil diperbarui";
+  stop
+endif
+@enduml

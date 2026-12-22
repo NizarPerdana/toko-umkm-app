@@ -1,0 +1,37 @@
+@startuml sequence-exp-03-visualisasi-grafik-chartjs
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — EXP-03: Visualisasi Grafik (Chart.js)**
+
+actor "Pengguna\n(Penjual / Admin)" as User
+control "SellerReportController /\nAdminReportController" as Ctrl
+control "ReportService" as Svc
+boundary "Blade View\n(<canvas> + JSON)" as View
+control "Chart.js\n(Browser Runtime)" as Chart
+
+Ctrl -> Svc : formatChartPayload(dataset, chartType)
+activate Svc
+Svc --> Ctrl : JSON (labels, datasets, satuan Rp/Qty, warna tema)
+deactivate Svc
+
+Ctrl -> View : Embed JSON payload via @json($chartData)
+activate View
+View -> Chart : DOMContentLoaded -> new Chart(ctx, config)
+activate Chart
+
+alt Dataset kosong
+  Chart --> View : Render overlay "Belum ada data pada periode ini"
+else Dataset tersedia
+  Chart --> View : Render grafik responsif (Line/Bar/HBar/Doughnut/Pie)\ndengan tooltip Rupiah/angka & legenda
+end
+deactivate Chart
+View --> User : Tampilkan grafik interaktif
+deactivate View
+
+User -> Chart : Hover titik data / klik filter legenda
+Chart --> User : Perbarui tooltip & visibilitas seri grafik
+@enduml

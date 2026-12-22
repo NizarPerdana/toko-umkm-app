@@ -1,0 +1,42 @@
+@startuml activity-uc-07-filter-urutkan-produk
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-07: Filter & Urutkan Produk**
+
+|Pengunjung / Pembeli|
+start
+:Membuka halaman Katalog / Hasil Pencarian;
+:Memilih kriteria filter\n(kategori, rentang harga min-max, kota toko,\nrating minimum, hanya stok tersedia);
+:Memilih opsi pengurutan\n(terbaru, terlaris, harga terendah,\nharga tertinggi, rating tertinggi);
+:Menekan tombol "Terapkan";
+
+|Sistem (Laravel)|
+:Validasi query string parameter (numerik, whitelist sort);
+if (Harga min > harga max?) then (Ya)
+  :Tampilkan peringatan rentang harga tidak valid;
+  stop
+else (Tidak)
+  :Bangun query Eloquent dinamis berdasarkan parameter aktif\n(scope `activeProduct` & `activeStore`);
+  |Basis Data (MySQL)|
+  :Eksekusi query terfilter & terurut\nmenggunakan indeks kategori/harga/rating;
+  :Terapkan pagination dengan `withQueryString()`;
+  |Sistem (Laravel)|
+  :Tampilkan produk sesuai filter beserta badge filter aktif\ndan opsi "Reset Filter";
+  |Pengunjung / Pembeli|
+  if (Produk ditemukan?) then (Ya)
+    :Menelusuri halaman hasil & memilih produk;
+  else (Tidak)
+    :Melihat pesan "Tidak ada produk yang cocok"\n& dapat menekan "Reset Filter";
+  endif
+  stop
+endif
+@enduml

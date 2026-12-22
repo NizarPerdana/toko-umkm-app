@@ -1,0 +1,46 @@
+@startuml sequence-uc-19-batalkan-tagihan-kedaluwarsa
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-19: Batalkan Tagihan Kedaluwarsa (Auto-Expired)**
+
+actor "Laravel Scheduler\n(Cron)" as Cron
+boundary "Artisan Command\n(orders:expire-unpaid)" as Cmd
+control "PaymentService &\nInventoryService" as Svc
+entity "Payment / Order /\nOrderStatusHistory" as Model
+database "MySQL InnoDB" as DB
+
+Cron -> Cmd : Jalankan tiap 5-15 menit
+activate Cmd
+Cmd -> Model : Payment::where('status','unpaid')->where('expired_at','<',now())->get()
+activate Model
+Model -> DB : SELECT * FROM payments WHERE status='unpaid' AND expired_at < NOW()
+DB --> Model : Daftar tagihan kedaluwarsa
+Model --> Cmd : Collection<Payment>
+deactivate Model
+
+alt Tidak ada tagihan kedaluwarsa
+  Cmd -> Cmd : Log::info("0 tagihan kedaluwarsa")
+else Ditemukan tagihan kedaluwarsa
+  loop Untuk setiap payment kedaluwarsa
+    Cmd -> DB : BEGIN TRANSACTION
+    Cmd -> DB : SELECT payments WHERE id=? FOR UPDATE
+    alt Masih berstatus unpaid
+      Cmd -> Model : payment->update(['status' => 'expired'])
+      Cmd -> Model : orders->update(status='dibatalkan', alasan='Batas bayar habis')
+      Cmd -> Model : OrderStatusHistory::insert(...)
+      Cmd -> Svc : InventoryService::restoreStock(order) (UC-46)
+      Svc -> DB : Kembalikan stok & INSERT stock_movements
+      Cmd -> DB : COMMIT
+      Cmd -> DB : INSERT notification pembatalan otomatis ke Pembeli
+    else Sudah berubah oleh proses lain
+      Cmd -> DB : ROLLBACK (lewati idempoten)
+    end
+  end
+  Cmd -> Cmd : Log::info("Total tagihan dibatalkan: N")
+end
+deactivate Cmd
+@enduml

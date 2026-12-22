@@ -1,0 +1,64 @@
+@startuml sequence-uc-14-terapkan-voucher
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-14: Terapkan Voucher Toko / Platform**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/checkout)" as View
+control "VoucherCheck\nController" as Ctrl
+control "VoucherService" as Svc
+entity "Voucher /\nVoucherUsage" as Model
+database "MySQL\n(vouchers, voucher_usages)" as DB
+
+Buyer -> Ctrl : POST /checkout/apply-voucher (code, scope, store_id?, subtotal)
+activate Ctrl
+Ctrl -> Svc : validateAndCalculate(user, code, scope, storeId, subtotal)
+activate Svc
+Svc -> Svc : Normalisasi code = strtoupper(trim(code))
+Svc -> Model : Voucher::where('code', code)->first()
+activate Model
+Model -> DB : SELECT * FROM vouchers WHERE code = ?
+DB --> Model : Voucher / null
+Model --> Svc : Voucher / null
+deactivate Model
+
+alt Voucher tidak ditemukan atau is_active = false
+  Svc --> Ctrl : Invalid("Kode voucher tidak valid")
+  Ctrl --> View : Error validasi voucher
+else Periode di luar starts_at .. ends_at
+  Svc --> Ctrl : Invalid("Voucher belum aktif atau kedaluwarsa")
+  Ctrl --> View : Error periode voucher
+else Lingkup toko tidak sesuai (BR-07)
+  Svc --> Ctrl : Invalid("Voucher tidak berlaku untuk toko ini")
+  Ctrl --> View : Error lingkup toko
+else Subtotal < min_purchase
+  Svc --> Ctrl : Invalid("Belanja belum mencapai minimal voucher")
+  Ctrl --> View : Error minimal belanja
+else Syarat dasar lolos
+  Svc -> Model : Hitung total pemakaian & pemakaian user_id
+  Model -> DB : SELECT COUNT(*) FROM voucher_usages WHERE voucher_id = ?
+  DB --> Model : totalUsed, userUsed
+  alt Kuota total atau kuota per pengguna habis
+    Svc --> Ctrl : Invalid("Kuota voucher sudah habis")
+    Ctrl --> View : Error kuota habis
+  else Kuota tersedia
+    alt Tipe diskon = percentage
+      Svc -> Svc : diskon = subtotal * (value / 100)
+      alt max_discount diset & diskon > max_discount
+        Svc -> Svc : diskon = max_discount
+      end
+    else Tipe diskon = fixed
+      Svc -> Svc : diskon = min(value, subtotal)
+    end
+    Svc --> Ctrl : Valid(voucher_id, discount_amount)
+    Ctrl --> View : JSON rincian diskon & total checkout baru
+    View --> Buyer : Tampilkan potongan voucher terpasang
+  end
+end
+deactivate Svc
+deactivate Ctrl
+@enduml

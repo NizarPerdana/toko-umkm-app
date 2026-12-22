@@ -1,0 +1,56 @@
+@startuml sequence-uc-36-ajukan-pembukaan-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-36: Ajukan Pembukaan Toko UMKM**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/open-store)" as View
+control "StoreApplication\nController" as Ctrl
+control "StoreApplication\nRequest" as Req
+collections "Laravel Storage\n(stores & docs)" as Storage
+entity "Store\n(Model)" as Model
+database "MySQL InnoDB" as DB
+
+Buyer -> Ctrl : GET /buka-toko
+activate Ctrl
+Ctrl -> Model : where('user_id', auth()->id())->first()
+Model -> DB : SELECT * FROM stores WHERE user_id = ?
+DB --> Model : Store / null
+
+alt Sudah punya toko pending atau active (BR-01)
+  Ctrl --> View : Tampilkan status pengajuan / redirect Dashboard Toko
+  View --> Buyer : Lihat status toko saat ini
+else Belum punya toko atau status = rejected
+  Ctrl --> View : Render form pendaftaran toko UMKM
+  View --> Buyer : Isi nama, slug, deskripsi, kota, kontak, logo, banner, dokumen opsional
+  deactivate Ctrl
+
+  Buyer -> Ctrl : POST /buka-toko (data + file)
+  activate Ctrl
+  Ctrl -> Req : validate() [slug unik, gambar maks 2 MB]
+  alt Validasi gagal
+    Req --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors per kolom
+  else Validasi lolos
+    Ctrl -> Storage : Simpan logo/banner/dokumen (UUID)
+    Storage --> Ctrl : Paths
+    Ctrl -> DB : BEGIN TRANSACTION
+    alt Pengajuan ulang dari status rejected
+      Ctrl -> Model : update(data baru, status='pending', rejection_reason=null)
+      Model -> DB : UPDATE stores SET ..., status='pending' WHERE id=?
+    else Pengajuan baru
+      Ctrl -> Model : create(user_id, data, status='pending')
+      Model -> DB : INSERT INTO stores (..., status='pending')
+    end
+    Ctrl -> DB : COMMIT
+    Ctrl -> DB : INSERT notifications pengajuan toko baru ke Admin Platform
+    Ctrl --> View : Redirect /buka-toko/status ("Menunggu Verifikasi Admin")
+    View --> Buyer : Tampilkan halaman status verifikasi
+  end
+  deactivate Ctrl
+end
+@enduml

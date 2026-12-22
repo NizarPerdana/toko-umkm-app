@@ -1,0 +1,49 @@
+@startuml sequence-uc-32-putuskan-sengketa-komplain
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-32: Putuskan Sengketa Komplain**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/complaints)" as View
+control "AdminComplaint\nController" as Ctrl
+control "WalletService &\nAuditLogService" as Svc
+entity "OrderComplaint /\nOrder / Refund" as Model
+database "MySQL InnoDB" as DB
+
+Admin -> Ctrl : GET /admin/complaints/{complaint}
+activate Ctrl
+Ctrl -> DB : SELECT perbandingan bukti pembeli & tanggapan penjual
+Ctrl --> View : Render panel keputusan sengketa
+deactivate Ctrl
+
+Admin -> Ctrl : POST /admin/complaints/{complaint}/decide (decision, admin_decision)
+activate Ctrl
+alt decision = refund (Menangkan Pembeli)
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : complaint->update(status='resolved_refund', admin_decision, resolved_by)
+  Ctrl -> Model : order->update(status='dikembalikan') + insert OrderStatusHistory
+  Ctrl -> Model : Refund::create(order_id, amount, status='pending') (UC-20)
+  Ctrl -> Svc : AuditLogService::record('complaint.resolved_refund', ...) (UC-60)
+  Svc -> DB : INSERT INTO audit_logs (...)
+  Ctrl -> DB : COMMIT
+  Ctrl -> DB : INSERT notifications keputusan refund ke Pembeli & Penjual
+  Ctrl --> View : Redirect back + flash "Refund disetujui"
+else decision = release (Menangkan Penjual)
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : complaint->update(status='resolved_release', admin_decision, resolved_by)
+  Ctrl -> Model : order->update(status='selesai', completed_at=now()) + insert History
+  Ctrl -> Svc : WalletService::releaseOrderFunds(order) (UC-53)
+  Svc -> DB : Lepas saldo escrow & catat wallet_transactions
+  Ctrl -> Svc : AuditLogService::record('complaint.resolved_release', ...) (UC-60)
+  Svc -> DB : INSERT INTO audit_logs (...)
+  Ctrl -> DB : COMMIT
+  Ctrl -> DB : INSERT notifications keputusan selesai ke Pembeli & Penjual
+  Ctrl --> View : Redirect back + flash "Dana diteruskan ke penjual"
+end
+View --> Admin : Sengketa selesai diputus
+deactivate Ctrl
+@enduml

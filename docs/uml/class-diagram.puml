@@ -1,0 +1,1223 @@
+@startuml TokoKita_ClassDiagram
+' ====================================================================
+' Class Diagram — TokoKita (Platform E-Commerce Multi-Toko UMKM)
+' Sintesis dari : use-case.puml, 76 activity-*.puml, 76 sequence-*.puml
+' Arsitektur    : Laravel 10 (MVC + Service Layer + Policy + Enum)
+' Basis Data    : MySQL 8.0 / MariaDB (InnoDB)
+' ====================================================================
+
+skinparam shadowing false
+skinparam roundCorner 6
+skinparam classAttributeIconSize 0
+skinparam packageStyle rectangle
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 10
+skinparam linetype ortho
+skinparam nodesep 28
+skinparam ranksep 38
+
+skinparam package {
+    BackgroundColor #F8FAFC
+    BorderColor #64748B
+    FontColor #0F172A
+    FontStyle bold
+}
+
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor #2563EB
+    ArrowColor #475569
+    HeaderBackgroundColor #EFF6FF
+}
+
+skinparam enum {
+    BackgroundColor #FFFBEB
+    BorderColor #D97706
+}
+
+title **Class Diagram — TokoKita (Platform E-Commerce Multi-Toko UMKM)**\nSintesis Use Case, 76 Activity Diagram, dan 76 Sequence Diagram (Laravel 10 + MySQL)
+
+' ====================================================================
+' 1. ENUMS (app/Enums — PHP 8.1 Backed Enums)
+' ====================================================================
+package "app/Enums" {
+    enum UserRole {
+        CUSTOMER = 'customer'
+        ADMIN = 'admin'
+    }
+
+    enum UserStatus {
+        ACTIVE = 'active'
+        SUSPENDED = 'suspended'
+    }
+
+    enum StoreStatus {
+        PENDING = 'pending'
+        ACTIVE = 'active'
+        REJECTED = 'rejected'
+        SUSPENDED = 'suspended'
+    }
+
+    enum ProductStatus {
+        DRAFT = 'draft'
+        ACTIVE = 'active'
+        ARCHIVED = 'archived'
+        TAKEDOWN = 'takedown'
+    }
+
+    enum OrderStatus {
+        MENUNGGU_PEMBAYARAN = 'menunggu_pembayaran'
+        MENUNGGU_VERIFIKASI = 'menunggu_verifikasi'
+        DIPROSES = 'diproses'
+        DIKEMAS = 'dikemas'
+        DIKIRIM = 'dikirim'
+        SELESAI = 'selesai'
+        DIBATALKAN = 'dibatalkan'
+        KOMPLAIN = 'komplain'
+        DIKEMBALIKAN = 'dikembalikan'
+    }
+
+    enum PaymentStatus {
+        UNPAID = 'unpaid'
+        PENDING = 'pending'
+        PAID = 'paid'
+        EXPIRED = 'expired'
+        REFUNDED = 'refunded'
+    }
+
+    enum RefundStatus {
+        PENDING = 'pending'
+        COMPLETED = 'completed'
+    }
+
+    enum StockMovementType {
+        IN = 'in'
+        OUT = 'out'
+        SALE = 'sale'
+        CANCEL_RETURN = 'cancel_return'
+        OPNAME = 'opname'
+    }
+
+    enum WalletTransactionType {
+        CREDIT_SALE = 'credit_sale'
+        COMMISSION = 'commission'
+        WITHDRAWAL_HOLD = 'withdrawal_hold'
+        WITHDRAWAL_PAID = 'withdrawal_paid'
+        WITHDRAWAL_REJECTED = 'withdrawal_rejected'
+        REFUND = 'refund'
+    }
+
+    enum WithdrawalStatus {
+        PENDING = 'pending'
+        PAID = 'paid'
+        REJECTED = 'rejected'
+    }
+
+    enum ComplaintStatus {
+        OPEN = 'open'
+        WAITING_ADMIN = 'waiting_admin'
+        RESOLVED_REFUND = 'resolved_refund'
+        RESOLVED_RELEASE = 'resolved_release'
+    }
+
+    enum VoucherScope {
+        STORE = 'store'
+        PLATFORM = 'platform'
+    }
+
+    enum VoucherType {
+        PERCENTAGE = 'percentage'
+        FIXED = 'fixed'
+    }
+}
+
+' ====================================================================
+' 2. MODELS (app/Models — 30 Entitas Eloquent / MySQL InnoDB)
+' ====================================================================
+package "app/Models — Pengguna, Akses & Audit" {
+    class User {
+        +bigint id <<PK>>
+        +string name
+        +string email <<UK>>
+        +string phone
+        +string password
+        +string avatar_path
+        +UserRole role
+        +UserStatus status
+        +text suspend_reason
+        +timestamp email_verified_at
+        +string remember_token
+        +timestamps
+        --
+        +addresses() : HasMany
+        +store() : HasOne
+        +cart() : HasOne
+        +wishlists() : HasMany
+        +orderGroups() : HasMany
+        +orders() : HasMany
+        +reviews() : HasMany
+        +auditLogs() : HasMany
+        +isAdmin() : bool
+        +hasActiveStore() : bool
+    }
+
+    class UserAddress {
+        +bigint id <<PK>>
+        +bigint user_id <<FK>>
+        +string label
+        +string recipient_name
+        +string recipient_phone
+        +string province
+        +string city
+        +string district
+        +string postal_code
+        +text full_address
+        +boolean is_default
+        +softDeletes
+        +timestamps
+        --
+        +user() : BelongsTo
+        +scopeDefault()
+    }
+
+    class DatabaseNotification {
+        +uuid id <<PK>>
+        +string type
+        +string notifiable_type
+        +bigint notifiable_id
+        +json data
+        +timestamp read_at
+        +timestamps
+        --
+        +notifiable() : MorphTo
+        +markAsRead() : void
+    }
+
+    class AuditLog {
+        +bigint id <<PK>>
+        +bigint user_id <<FK>>
+        +string action
+        +string auditable_type
+        +bigint auditable_id
+        +json old_values
+        +json new_values
+        +string ip_address
+        +text user_agent
+        +timestamp created_at
+        --
+        +user() : BelongsTo
+        +auditable() : MorphTo
+    }
+}
+
+package "app/Models — Toko UMKM" {
+    class Store {
+        +bigint id <<PK>>
+        +bigint user_id <<FK, UK>>
+        +string name
+        +string slug <<UK>>
+        +text description
+        +string business_category
+        +string phone
+        +string province
+        +string city
+        +text address
+        +string logo_path
+        +string banner_path
+        +string verification_doc_path
+        +time open_time
+        +time close_time
+        +boolean is_open
+        +StoreStatus status
+        +text rejection_reason
+        +text suspend_reason
+        +bigint verified_by <<FK>>
+        +timestamp verified_at
+        +timestamp suspended_at
+        +decimal avg_rating
+        +int reviews_count
+        +softDeletes
+        +timestamps
+        --
+        +owner() : BelongsTo
+        +verifier() : BelongsTo
+        +bankAccounts() : HasMany
+        +wallet() : HasOne
+        +products() : HasMany
+        +orders() : HasMany
+        +vouchers() : HasMany
+        +withdrawals() : HasMany
+        +scopeActive()
+        +recalculateRating() : void
+    }
+
+    class StoreBankAccount {
+        +bigint id <<PK>>
+        +bigint store_id <<FK>>
+        +string bank_name
+        +string account_number
+        +string account_holder_name
+        +boolean is_primary
+        +softDeletes
+        +timestamps
+        --
+        +store() : BelongsTo
+        +withdrawals() : HasMany
+    }
+}
+
+package "app/Models — Katalog, Produk & Inventaris" {
+    class Category {
+        +bigint id <<PK>>
+        +bigint parent_id <<FK>>
+        +string name
+        +string slug <<UK>>
+        +string icon_path
+        +int sort_order
+        +boolean is_active
+        +softDeletes
+        +timestamps
+        --
+        +parent() : BelongsTo
+        +children() : HasMany
+        +products() : HasMany
+        +scopeRoot()
+        +scopeActive()
+    }
+
+    class Product {
+        +bigint id <<PK>>
+        +bigint store_id <<FK>>
+        +bigint category_id <<FK>>
+        +string name
+        +string slug <<UK>>
+        +longtext description
+        +string condition
+        +int min_order
+        +int weight_gram
+        +decimal base_price
+        +decimal compare_price
+        +decimal cost_price
+        +int stock
+        +int low_stock_threshold
+        +boolean has_variants
+        +decimal avg_rating
+        +int reviews_count
+        +int sold_count
+        +ProductStatus status
+        +text moderation_note
+        +bigint moderated_by <<FK>>
+        +timestamp moderated_at
+        +softDeletes
+        +timestamps
+        --
+        +store() : BelongsTo
+        +category() : BelongsTo
+        +images() : HasMany
+        +primaryImage() : HasOne
+        +variants() : HasMany
+        +stockMovements() : HasMany
+        +reviews() : HasMany
+        +scopeActive()
+        +scopeSearch(keyword)
+        +recalculateRating() : void
+    }
+
+    class ProductVariant {
+        +bigint id <<PK>>
+        +bigint product_id <<FK>>
+        +string name
+        +string sku <<UK>>
+        +decimal price
+        +decimal compare_price
+        +decimal cost_price
+        +int weight_gram
+        +int stock
+        +int low_stock_threshold
+        +boolean is_active
+        +softDeletes
+        +timestamps
+        --
+        +product() : BelongsTo
+        +stockMovements() : HasMany
+        +isLowStock() : bool
+    }
+
+    class ProductImage {
+        +bigint id <<PK>>
+        +bigint product_id <<FK>>
+        +string image_path
+        +boolean is_primary
+        +int sort_order
+        +timestamps
+        --
+        +product() : BelongsTo
+    }
+
+    class StockMovement {
+        +bigint id <<PK>>
+        +bigint store_id <<FK>>
+        +bigint product_id <<FK>>
+        +bigint variant_id <<FK>>
+        +StockMovementType type
+        +int qty_change
+        +int stock_before
+        +int stock_after
+        +string reference_type
+        +bigint reference_id
+        +text reason
+        +bigint created_by <<FK>>
+        +timestamp created_at
+        --
+        +product() : BelongsTo
+        +variant() : BelongsTo
+        +creator() : BelongsTo
+    }
+}
+
+package "app/Models — Interaksi & Keranjang" {
+    class Wishlist {
+        +bigint id <<PK>>
+        +bigint user_id <<FK>>
+        +bigint product_id <<FK>>
+        +timestamps
+        --
+        +user() : BelongsTo
+        +product() : BelongsTo
+    }
+
+    class Cart {
+        +bigint id <<PK>>
+        +bigint user_id <<FK, UK>>
+        +timestamps
+        --
+        +user() : BelongsTo
+        +items() : HasMany
+    }
+
+    class CartItem {
+        +bigint id <<PK>>
+        +bigint cart_id <<FK>>
+        +bigint store_id <<FK>>
+        +bigint product_id <<FK>>
+        +bigint variant_id <<FK>>
+        +int quantity
+        +boolean is_selected
+        +timestamps
+        --
+        +cart() : BelongsTo
+        +product() : BelongsTo
+        +variant() : BelongsTo
+        +store() : BelongsTo
+    }
+
+    class ProductReview {
+        +bigint id <<PK>>
+        +bigint order_item_id <<FK, UK>>
+        +bigint product_id <<FK>>
+        +bigint store_id <<FK>>
+        +bigint user_id <<FK>>
+        +tinyint rating
+        +text comment
+        +string photo_path
+        +text seller_reply
+        +timestamp seller_replied_at
+        +boolean is_visible
+        +text moderation_note
+        +softDeletes
+        +timestamps
+        --
+        +orderItem() : BelongsTo
+        +product() : BelongsTo
+        +store() : BelongsTo
+        +user() : BelongsTo
+        +scopeVisible()
+    }
+}
+
+package "app/Models — Transaksi, Pengiriman & Komplain" {
+    class OrderGroup {
+        +bigint id <<PK>>
+        +bigint user_id <<FK>>
+        +string group_code <<UK>>
+        +bigint platform_voucher_id <<FK>>
+        +decimal products_total
+        +decimal shipping_total
+        +decimal store_discount_total
+        +decimal platform_discount
+        +decimal grand_total
+        +timestamps
+        --
+        +buyer() : BelongsTo
+        +orders() : HasMany
+        +payment() : HasOne
+        +platformVoucher() : BelongsTo
+    }
+
+    class Order {
+        +bigint id <<PK>>
+        +bigint order_group_id <<FK>>
+        +bigint store_id <<FK>>
+        +bigint user_id <<FK>>
+        +string invoice_no <<UK>>
+        +string store_name_snapshot
+        +string recipient_name
+        +string recipient_phone
+        +text shipping_address_snapshot
+        +string destination_city
+        +string shipping_service
+        +string courier_name
+        +string tracking_number
+        +int total_weight_gram
+        +decimal shipping_cost
+        +bigint store_voucher_id <<FK>>
+        +decimal products_subtotal
+        +decimal store_discount
+        +decimal commission_rate
+        +decimal commission_amount
+        +decimal total_amount
+        +decimal seller_net_amount
+        +text buyer_note
+        +OrderStatus status
+        +string cancelled_by
+        +text cancel_reason
+        +boolean is_auto_completed
+        +timestamp packed_at
+        +timestamp shipped_at
+        +timestamp auto_complete_at
+        +timestamp completed_at
+        +timestamps
+        --
+        +orderGroup() : BelongsTo
+        +store() : BelongsTo
+        +buyer() : BelongsTo
+        +items() : HasMany
+        +statusHistories() : HasMany
+        +complaint() : HasOne
+        +refund() : HasOne
+        +canCancel() : bool
+        +canComplain() : bool
+    }
+
+    class OrderItem {
+        +bigint id <<PK>>
+        +bigint order_id <<FK>>
+        +bigint product_id <<FK>>
+        +bigint variant_id <<FK>>
+        +string product_name_snapshot
+        +string variant_name_snapshot
+        +string sku_snapshot
+        +decimal unit_price
+        +decimal unit_cost_price
+        +int weight_gram
+        +int quantity
+        +decimal subtotal
+        +timestamps
+        --
+        +order() : BelongsTo
+        +product() : BelongsTo
+        +variant() : BelongsTo
+        +review() : HasOne
+    }
+
+    class OrderStatusHistory {
+        +bigint id <<PK>>
+        +bigint order_id <<FK>>
+        +OrderStatus status
+        +text note
+        +bigint changed_by <<FK>>
+        +timestamp created_at
+        --
+        +order() : BelongsTo
+        +actor() : BelongsTo
+    }
+
+    class OrderComplaint {
+        +bigint id <<PK>>
+        +bigint order_id <<FK, UK>>
+        +bigint user_id <<FK>>
+        +string reason
+        +text description
+        +string evidence_path
+        +text seller_response
+        +string seller_evidence_path
+        +timestamp responded_at
+        +ComplaintStatus status
+        +text admin_decision
+        +bigint resolved_by <<FK>>
+        +timestamp resolved_at
+        +timestamps
+        --
+        +order() : BelongsTo
+        +buyer() : BelongsTo
+        +resolver() : BelongsTo
+    }
+}
+
+package "app/Models — Pembayaran & Keuangan (Escrow)" {
+    class Payment {
+        +bigint id <<PK>>
+        +bigint order_group_id <<FK, UK>>
+        +string payment_method
+        +decimal amount
+        +string sender_bank
+        +string sender_account_name
+        +decimal transferred_amount
+        +timestamp transferred_at
+        +string proof_path
+        +PaymentStatus status
+        +text rejection_reason
+        +bigint verified_by <<FK>>
+        +timestamp verified_at
+        +timestamp expired_at
+        +timestamps
+        --
+        +orderGroup() : BelongsTo
+        +verifier() : BelongsTo
+        +isExpired() : bool
+    }
+
+    class Refund {
+        +bigint id <<PK>>
+        +bigint order_id <<FK, UK>>
+        +bigint payment_id <<FK>>
+        +decimal amount
+        +string reason
+        +string transfer_reference
+        +string proof_path
+        +RefundStatus status
+        +bigint processed_by <<FK>>
+        +timestamp processed_at
+        +timestamps
+        --
+        +order() : BelongsTo
+        +payment() : BelongsTo
+        +processor() : BelongsTo
+    }
+
+    class StoreWallet {
+        +bigint id <<PK>>
+        +bigint store_id <<FK, UK>>
+        +decimal available_balance
+        +decimal pending_balance
+        +decimal held_withdrawal
+        +timestamps
+        --
+        +store() : BelongsTo
+        +transactions() : HasMany
+    }
+
+    class WalletTransaction {
+        +bigint id <<PK>>
+        +bigint wallet_id <<FK>>
+        +bigint store_id <<FK>>
+        +WalletTransactionType type
+        +decimal debit
+        +decimal credit
+        +decimal balance_after
+        +string reference_type
+        +bigint reference_id
+        +string description
+        +timestamp created_at
+        --
+        +wallet() : BelongsTo
+        +store() : BelongsTo
+    }
+
+    class Withdrawal {
+        +bigint id <<PK>>
+        +bigint store_id <<FK>>
+        +bigint bank_account_id <<FK>>
+        +string withdrawal_code <<UK>>
+        +string bank_name_snapshot
+        +string account_number_snapshot
+        +string account_holder_snapshot
+        +decimal amount
+        +text note
+        +WithdrawalStatus status
+        +string transfer_reference
+        +string proof_path
+        +text rejection_reason
+        +bigint processed_by <<FK>>
+        +timestamp processed_at
+        +timestamps
+        --
+        +store() : BelongsTo
+        +bankAccount() : BelongsTo
+        +processor() : BelongsTo
+    }
+}
+
+package "app/Models — Promosi & Konfigurasi" {
+    class Voucher {
+        +bigint id <<PK>>
+        +bigint store_id <<FK>>
+        +VoucherScope scope
+        +string code <<UK>>
+        +string name
+        +VoucherType type
+        +decimal value
+        +decimal max_discount
+        +decimal min_purchase
+        +int usage_limit
+        +int usage_limit_per_user
+        +timestamp starts_at
+        +timestamp ends_at
+        +boolean is_active
+        +softDeletes
+        +timestamps
+        --
+        +store() : BelongsTo
+        +usages() : HasMany
+        +isCurrentlyValid() : bool
+    }
+
+    class VoucherUsage {
+        +bigint id <<PK>>
+        +bigint voucher_id <<FK>>
+        +bigint user_id <<FK>>
+        +bigint order_group_id <<FK>>
+        +bigint order_id <<FK>>
+        +decimal discount_amount
+        +timestamp used_at
+        --
+        +voucher() : BelongsTo
+        +user() : BelongsTo
+    }
+
+    class Banner {
+        +bigint id <<PK>>
+        +string title
+        +string image_path
+        +string target_url
+        +int sort_order
+        +timestamp starts_at
+        +timestamp ends_at
+        +boolean is_active
+        +timestamps
+        --
+        +scopeActive()
+    }
+
+    class ShippingRate {
+        +bigint id <<PK>>
+        +string origin_city
+        +string destination_city
+        +string service_name
+        +decimal rate_per_kg
+        +string etd_days
+        +boolean is_active
+        +timestamps
+        --
+        +scopeMatchRoute(origin, dest, service)
+    }
+
+    class Setting {
+        +bigint id <<PK>>
+        +string key <<UK>>
+        +text value
+        +string group
+        +timestamps
+        --
+        +{static} get(key, default)
+        +{static} set(key, value) : void
+    }
+}
+
+' ====================================================================
+' 3. SERVICES, EXPORTS & COMMANDS
+' ====================================================================
+package "app/Services" {
+    class CartService {
+        +addItem(user, payload) : int
+        +updateItem(user, item, data) : array
+        +removeItem(user, item) : void
+        +getGroupedCart(user) : Collection
+    }
+
+    class CheckoutService {
+        +prepareSummary(user) : array
+        +process(user, validated) : OrderGroup
+        -saveOrderGroupSnapshot(data) : OrderGroup
+    }
+
+    class ShippingService {
+        +calculate(origin, dest, weightGram, service) : array
+    }
+
+    class VoucherService {
+        +validateAndCalculate(user, code, scope, storeId, subtotal) : array
+    }
+
+    class InventoryService {
+        +decrementStock(order) : bool
+        +restoreStock(order) : bool
+        +adjustManual(user, item, type, qty, reason) : void
+        +recordMovement(data) : StockMovement
+    }
+
+    class PaymentService {
+        +verify(admin, payment, decision, reason) : void
+        +expireUnpaid() : int
+    }
+
+    class OrderWorkflowService {
+        +cancelByBuyer(order, reason) : void
+        +rejectBySeller(order, reason) : void
+        +pack(order) : void
+        +ship(order, courier, tracking) : void
+        +completeByBuyer(order) : void
+        +autoCompleteExpired() : int
+    }
+
+    class WalletService {
+        +releaseOrderFunds(order) : decimal
+        +requestWithdrawal(store, bankAccount, amount, note) : Withdrawal
+        +approveWithdrawal(admin, withdrawal, ref, proofPath) : void
+        +rejectWithdrawal(admin, withdrawal, reason) : void
+        +recordRefundDeduction(refund) : void
+    }
+
+    class ReportService {
+        +getSellerDashboard(storeId, range) : array
+        +getSalesReport(storeId, filter) : array
+        +getProductPerformanceReport(storeId, filter) : array
+        +getCategoryPerformanceReport(storeId, filter) : array
+        +getInventoryReport(storeId, filter) : array
+        +getStockMovementReport(storeId, filter) : array
+        +getCustomerLoyaltyReport(storeId, filter) : array
+        +getSellerCashflowReport(storeId, filter) : array
+        +getCancellationReport(storeId, filter) : array
+        +getAdminDashboard(range) : array
+        +getStoreGrowthReport(filter) : array
+        +getPlatformCommissionReport(filter) : array
+        +getReconciliationReport(filter) : array
+        +getDataset(slug, filter) : array
+        +formatChartPayload(dataset, type) : array
+    }
+
+    class AuditLogService {
+        +record(action, auditable, oldValues, newValues) : AuditLog
+    }
+}
+
+package "app/Exports & app/Console/Commands" {
+    abstract class BaseReportExport {
+        #Collection dataset
+        #array meta
+        +collection() : Collection
+        +headings() : array
+        +styles(sheet) : array
+        +columnFormats() : array
+    }
+
+    class ConcreteReportExports {
+        <<11 Export Classes>>
+        +SalesReportExport
+        +ProductPerformanceExport
+        +CategoryPerformanceExport
+        +InventoryReportExport
+        +StockMovementExport
+        +CustomerLoyaltyExport
+        +CashflowReportExport
+        +CancellationReportExport
+        +StoreGrowthExport
+        +CommissionReportExport
+        +ReconciliationExport
+    }
+
+    class ExpireUnpaidOrdersCommand {
+        +string signature = 'orders:expire-unpaid'
+        +handle(PaymentService) : int
+    }
+
+    class AutoCompleteOrdersCommand {
+        +string signature = 'orders:auto-complete'
+        +handle(OrderWorkflowService) : int
+    }
+}
+
+' ====================================================================
+' 4. POLICIES & MIDDLEWARE
+' ====================================================================
+package "app/Policies & app/Http/Middleware" {
+    class RoleMiddleware {
+        +handle(request, next, role) : Response
+    }
+    class EnsureStoreIsActive {
+        +handle(request, next) : Response
+    }
+    class AddressPolicy {
+        +update(user, address) : bool
+        +delete(user, address) : bool
+    }
+    class StoreBankAccountPolicy {
+        +update(user, account) : bool
+        +delete(user, account) : bool
+    }
+    class ProductPolicy {
+        +update(user, product) : bool
+        +delete(user, product) : bool
+    }
+    class InventoryPolicy {
+        +manageStore(user) : bool
+    }
+    class OrderGroupPolicy {
+        +view(user, group) : bool
+        +update(user, group) : bool
+    }
+    class OrderPolicy {
+        +view(user, order) : bool
+        +cancel(user, order) : bool
+        +manage(user, order) : bool
+        +confirm(user, order) : bool
+        +complain(user, order) : bool
+    }
+    class OrderComplaintPolicy {
+        +respond(user, complaint) : bool
+    }
+    class ReviewPolicy {
+        +reply(user, review) : bool
+    }
+    class VoucherPolicy {
+        +update(user, voucher) : bool
+        +delete(user, voucher) : bool
+    }
+}
+
+' ====================================================================
+' 5. CONTROLLERS (app/Http/Controllers — MVC Entry Points)
+' ====================================================================
+package "app/Http/Controllers — Auth & Publik" {
+    class RegisteredUserController {
+        +create() : View
+        +store(RegisterRequest) : RedirectResponse
+    }
+    class AuthenticatedSessionController {
+        +create() : View
+        +store(LoginRequest) : RedirectResponse
+        +destroy(Request) : RedirectResponse
+    }
+    class ProfileController {
+        +edit() : View
+        +update(UpdateProfileRequest) : RedirectResponse
+        +updatePassword(UpdatePasswordRequest) : RedirectResponse
+    }
+    class HomeController {
+        +index() : View
+    }
+    class CatalogController {
+        +search(Request) : View
+        +index(ProductFilterRequest) : View
+    }
+    class ProductDetailController {
+        +show(slug) : View
+    }
+    class StorePublicController {
+        +show(slug) : View
+    }
+    class NotificationController {
+        +index() : View
+        +markRead(id) : RedirectResponse
+        +markAllRead() : RedirectResponse
+    }
+}
+
+package "app/Http/Controllers — Pembeli" {
+    class AddressController {
+        +index() : View
+        +store(AddressRequest) : RedirectResponse
+        +update(AddressRequest, address) : RedirectResponse
+        +destroy(address) : RedirectResponse
+    }
+    class WishlistController {
+        +index() : View
+        +toggle(product) : JsonResponse
+        +destroy(wishlist) : RedirectResponse
+    }
+    class CartController {
+        +index() : View
+        +store(Request) : RedirectResponse
+        +update(Request, item) : JsonResponse
+        +destroy(item) : RedirectResponse
+    }
+    class CheckoutController {
+        +index() : View
+        +store(CheckoutRequest) : RedirectResponse
+    }
+    class VoucherCheckController {
+        +apply(Request) : JsonResponse
+    }
+    class PaymentController {
+        +show(groupCode) : View
+        +uploadProof(PaymentProofRequest, groupCode) : RedirectResponse
+    }
+    class OrderController {
+        +index(Request) : View
+        +show(order) : View
+        +cancel(Request, order) : RedirectResponse
+        +confirmReceived(order) : RedirectResponse
+    }
+    class OrderDocumentController {
+        +invoicePdf(order) : Response
+        +shippingLabelPdf(order) : Response
+    }
+    class ComplaintController {
+        +store(ComplaintRequest, order) : RedirectResponse
+    }
+    class ReviewController {
+        +store(ReviewRequest, item) : RedirectResponse
+    }
+    class StoreApplicationController {
+        +create() : View
+        +store(StoreApplicationRequest) : RedirectResponse
+    }
+}
+
+package "app/Http/Controllers — Penjual (UMKM)" {
+    class SellerDashboardController {
+        +index(Request) : View
+    }
+    class SellerStoreController {
+        +edit() : View
+        +update(UpdateStoreRequest) : RedirectResponse
+    }
+    class SellerBankAccountController {
+        +index() : View
+        +store(Request) : RedirectResponse
+        +update(Request, account) : RedirectResponse
+        +destroy(account) : RedirectResponse
+    }
+    class SellerProductController {
+        +index(Request) : View
+        +store(ProductRequest) : RedirectResponse
+        +update(ProductRequest, product) : RedirectResponse
+        +destroy(product) : RedirectResponse
+    }
+    class SellerVariantController {
+        +index(product) : View
+        +store(VariantRequest, product) : RedirectResponse
+        +update(VariantRequest, product, variant) : RedirectResponse
+        +destroy(product, variant) : RedirectResponse
+    }
+    class SellerInventoryController {
+        +adjust(StockAdjustRequest) : RedirectResponse
+        +updateThreshold(ThresholdRequest, item) : RedirectResponse
+        +movements(Request) : View
+    }
+    class SellerVoucherController {
+        +index() : View
+        +store(VoucherRequest) : RedirectResponse
+        +update(VoucherRequest, voucher) : RedirectResponse
+        +destroy(voucher) : RedirectResponse
+    }
+    class SellerOrderController {
+        +index(Request) : View
+        +pack(order) : RedirectResponse
+        +reject(Request, order) : RedirectResponse
+        +ship(ShipOrderRequest, order) : RedirectResponse
+    }
+    class SellerComplaintController {
+        +show(complaint) : View
+        +respond(ResponseRequest, complaint) : RedirectResponse
+    }
+    class SellerReviewController {
+        +reply(ReplyRequest, review) : RedirectResponse
+    }
+    class SellerWalletController {
+        +index(Request) : View
+    }
+    class SellerWithdrawalController {
+        +create() : View
+        +store(Request) : RedirectResponse
+    }
+    class SellerReportController {
+        +sales(ReportFilterRequest) : View
+        +products(ReportFilterRequest) : View
+        +categories(ReportFilterRequest) : View
+        +inventory(ReportFilterRequest) : View
+        +stockMovements(ReportFilterRequest) : View
+        +customers(ReportFilterRequest) : View
+        +cashflow(ReportFilterRequest) : View
+        +cancellations(ReportFilterRequest) : View
+    }
+}
+
+package "app/Http/Controllers — Admin & Ekspor" {
+    class AdminDashboardController {
+        +index(Request) : View
+    }
+    class AdminStoreController {
+        +show(store) : View
+        +verify(Request, store) : RedirectResponse
+        +suspend(Request, store) : RedirectResponse
+        +activate(Request, store) : RedirectResponse
+    }
+    class AdminCategoryController {
+        +index() : View
+        +store(CategoryRequest) : RedirectResponse
+        +update(CategoryRequest, category) : RedirectResponse
+        +destroy(category) : RedirectResponse
+    }
+    class AdminProductController {
+        +index(Request) : View
+        +moderate(Request, product) : RedirectResponse
+    }
+    class AdminReviewController {
+        +index(Request) : View
+        +moderate(Request, review) : RedirectResponse
+    }
+    class AdminPaymentController {
+        +show(payment) : View
+        +verify(Request, payment) : RedirectResponse
+    }
+    class AdminRefundController {
+        +show(refund) : View
+        +complete(RefundRequest, refund) : RedirectResponse
+    }
+    class AdminComplaintController {
+        +show(complaint) : View
+        +decide(Request, complaint) : RedirectResponse
+    }
+    class AdminVoucherController {
+        +index() : View
+        +store(VoucherRequest) : RedirectResponse
+        +update(VoucherRequest, voucher) : RedirectResponse
+        +destroy(voucher) : RedirectResponse
+    }
+    class AdminBannerController {
+        +index() : View
+        +store(BannerRequest) : RedirectResponse
+        +update(BannerRequest, banner) : RedirectResponse
+        +destroy(banner) : RedirectResponse
+    }
+    class AdminWithdrawalController {
+        +show(withdrawal) : View
+        +approve(Request, withdrawal) : RedirectResponse
+        +reject(Request, withdrawal) : RedirectResponse
+    }
+    class AdminUserController {
+        +index(Request) : View
+        +suspend(Request, user) : RedirectResponse
+        +activate(user) : RedirectResponse
+    }
+    class AdminSettingController {
+        +index() : View
+        +updateSettings(SettingsRequest) : RedirectResponse
+        +manageShippingRates(ShippingRateRequest) : RedirectResponse
+    }
+    class AdminAuditLogController {
+        +index(Request) : View
+    }
+    class AdminReportController {
+        +stores(ReportFilterRequest) : View
+        +commissions(ReportFilterRequest) : View
+        +reconciliation(ReportFilterRequest) : View
+    }
+    class ReportExportController {
+        +exportPdf(slug, ReportFilterRequest) : Response
+        +exportExcel(slug, ReportFilterRequest) : BinaryFileResponse
+    }
+}
+
+' ====================================================================
+' 6. RELASI ANTAR KELAS MODEL (Kardinalitas & Makna UML)
+' ====================================================================
+User "1" -- "0..*" UserAddress : memiliki
+User "1" -- "0..1" Store : memiliki
+User "1" -- "0..1" Cart : memiliki
+User "1" -- "0..*" Wishlist : menyimpan
+User "1" -- "0..*" OrderGroup : membuat
+User "1" -- "0..*" ProductReview : menulis
+User "1" -- "0..*" DatabaseNotification : menerima
+User "1" -- "0..*" AuditLog : mencatat
+
+Store "1" *-- "1" StoreWallet : memiliki
+Store "1" *-- "0..*" StoreBankAccount : mendaftarkan
+Store "1" -- "0..*" Product : menjual
+Store "1" -- "0..*" Order : menerima
+Store "1" -- "0..*" Voucher : menerbitkan
+Store "1" -- "0..*" Withdrawal : mengajukan
+
+Category "0..1" -- "0..*" Category : parent/sub
+Category "1" -- "0..*" Product : mengelompokkan
+
+Product "1" *-- "0..*" ProductImage : galeri
+Product "1" *-- "0..*" ProductVariant : varian/SKU
+Product "1" -- "0..*" StockMovement : riwayat stok
+ProductVariant "0..1" -- "0..*" StockMovement : mutasi varian
+Product "1" -- "0..*" Wishlist : difavoritkan
+Product "1" -- "0..*" ProductReview : diulas
+
+Cart "1" *-- "0..*" CartItem : berisi
+Product "1" -- "0..*" CartItem : dipilih
+ProductVariant "0..1" -- "0..*" CartItem : dipilih
+
+OrderGroup "1" *-- "1..*" Order : dipecah menjadi
+OrderGroup "1" *-- "1" Payment : ditagihkan
+Voucher "0..1" -- "0..*" OrderGroup : voucher platform
+Voucher "0..1" -- "0..*" Order : voucher toko
+Voucher "1" *-- "0..*" VoucherUsage : digunakan
+
+Order "1" *-- "1..*" OrderItem : berisi
+Order "1" *-- "0..*" OrderStatusHistory : lini masa
+Order "1" -- "0..1" OrderComplaint : komplain
+Order "1" -- "0..1" Refund : refund
+Payment "1" -- "0..*" Refund : sumber refund
+OrderItem "1" -- "0..1" ProductReview : ulasan terverifikasi
+
+StoreWallet "1" *-- "0..*" WalletTransaction : buku besar
+StoreBankAccount "1" -- "0..*" Withdrawal : tujuan transfer
+
+' ====================================================================
+' 7. RELASI DEPENDENSI SERVICE, COMMAND, EXPORT & CONTROLLER
+' ====================================================================
+CheckoutService ..> ShippingService : <<use>>
+CheckoutService ..> VoucherService : <<use>>
+CheckoutService ..> InventoryService : <<use>>
+CheckoutService ..> OrderGroup : <<create>>
+CheckoutService ..> Order : <<create>>
+CheckoutService ..> Payment : <<create>>
+
+CartService ..> Cart : <<manage>>
+ShippingService ..> ShippingRate : <<read>>
+ShippingService ..> Setting : <<fallback>>
+VoucherService ..> Voucher : <<validate>>
+InventoryService ..> StockMovement : <<append>>
+PaymentService ..> InventoryService : <<restore>>
+PaymentService ..> AuditLogService : <<record>>
+OrderWorkflowService ..> InventoryService : <<restore>>
+OrderWorkflowService ..> WalletService : <<release>>
+WalletService ..> StoreWallet : <<lock & update>>
+WalletService ..> WalletTransaction : <<append>>
+AuditLogService ..> AuditLog : <<append>>
+
+ExpireUnpaidOrdersCommand ..> PaymentService : <<invoke>>
+AutoCompleteOrdersCommand ..> OrderWorkflowService : <<invoke>>
+
+BaseReportExport <|-- ConcreteReportExports
+ReportExportController ..> ReportService : <<query>>
+ReportExportController ..> BaseReportExport : <<download>>
+SellerDashboardController ..> ReportService : <<query>>
+SellerReportController ..> ReportService : <<query>>
+AdminDashboardController ..> ReportService : <<query>>
+AdminReportController ..> ReportService : <<query>>
+
+CheckoutController ..> CheckoutService
+CartController ..> CartService
+VoucherCheckController ..> VoucherService
+SellerInventoryController ..> InventoryService
+AdminPaymentController ..> PaymentService
+OrderController ..> OrderWorkflowService
+SellerOrderController ..> OrderWorkflowService
+SellerWithdrawalController ..> WalletService
+AdminWithdrawalController ..> WalletService
+AdminRefundController ..> WalletService
+AdminComplaintController ..> WalletService
+AdminStoreController ..> AuditLogService
+AdminProductController ..> AuditLogService
+AdminReviewController ..> AuditLogService
+AdminUserController ..> AuditLogService
+AdminSettingController ..> AuditLogService
+
+@enduml

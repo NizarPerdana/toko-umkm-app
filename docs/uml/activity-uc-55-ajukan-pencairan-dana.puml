@@ -1,0 +1,52 @@
+@startuml activity-uc-55-ajukan-pencairan-dana
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-55: Ajukan Pencairan Dana (Withdrawal)**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Dompet & Keuangan Toko"\ndan menekan "Ajukan Pencairan Dana";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:Ambil daftar rekening toko (`store_bank_accounts`)\n& `min_withdrawal_amount` dari `settings`;
+|Sistem (Laravel)|
+if (Toko sudah memiliki rekening bank?) then (Tidak)
+  :Arahkan penjual menambah rekening bank dulu (UC-38);
+  stop
+else (Ya)
+  :Tampilkan form nominal penarikan, pilihan rekening,\ndan catatan opsional;
+  |Pemilik Toko (Penjual)|
+  :Mengisi nominal & memilih rekening lalu menekan "Ajukan";
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :Lock baris `store_wallets` (`lockForUpdate()`);
+  |Sistem (Laravel)|
+  if (Nominal >= minimal pencairan DAN <= `available_balance`? (BR-10)) then (Tidak)
+    |Basis Data (MySQL)|
+    :ROLLBACK transaksi;
+    |Sistem (Laravel)|
+    :Tampilkan pesan error batas minimal / saldo tidak cukup;
+    stop
+  else (Ya)
+    |Basis Data (MySQL)|
+    :Hold saldo: `available_balance -= amount`,\n`held_withdrawal += amount`;
+    :INSERT `withdrawals` (`status = pending`, snapshot rekening);
+    :INSERT mutasi `withdrawal_hold` (debit) ke `wallet_transactions`;
+    :COMMIT transaksi;
+    |Sistem (Laravel)|
+    :Kirim notifikasi pengajuan pencairan baru ke Admin Platform;
+    :Tampilkan pesan "Pengajuan pencairan dikirim";
+    stop
+  endif
+endif
+@enduml

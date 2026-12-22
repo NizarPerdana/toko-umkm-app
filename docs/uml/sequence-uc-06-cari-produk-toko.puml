@@ -1,0 +1,48 @@
+@startuml sequence-uc-06-cari-produk-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-06: Cari Produk & Toko**
+
+actor "Pengunjung /\nPembeli" as User
+boundary "Blade View\n(storefront/search)" as View
+control "CatalogController" as Ctrl
+entity "Product / Store\n(Model)" as Model
+database "MySQL\n(products, stores)" as DB
+
+User -> Ctrl : GET /search?q={keyword}&tab={produk|toko}
+activate Ctrl
+Ctrl -> Ctrl : trim(keyword) & sanitasi input
+
+alt Kata kunci kosong
+  Ctrl --> View : Redirect /katalog (semua produk aktif)
+  View --> User : Tampilkan seluruh katalog
+else Kata kunci tersedia
+  alt tab = produk (default)
+    Ctrl -> Model : Product::active()->whereHas('store', active)\n->search(keyword)->with('store','category','primaryImage')->paginate(16)
+    activate Model
+    Model -> DB : SELECT products WHERE nama/deskripsi/SKU LIKE ? LIMIT 16
+    DB --> Model : Paginator Produk
+    Model --> Ctrl : Hasil Produk
+    deactivate Model
+  else tab = toko
+    Ctrl -> Model : Store::active()->where(nama/kota/deskripsi LIKE ?)\n->withCount('activeProducts')->paginate(12)
+    activate Model
+    Model -> DB : SELECT stores + rating & jumlah produk aktif LIMIT 12
+    DB --> Model : Paginator Toko
+    Model --> Ctrl : Hasil Toko
+    deactivate Model
+  end
+
+  alt Hasil pencarian kosong
+    Ctrl --> View : Render empty state + saran kata kunci & kategori populer
+  else Data ditemukan
+    Ctrl --> View : Render daftar hasil + jumlah hasil + panel filter (UC-07)
+  end
+  View --> User : Tampilkan hasil pencarian
+end
+deactivate Ctrl
+@enduml

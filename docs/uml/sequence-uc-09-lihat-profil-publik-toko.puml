@@ -1,0 +1,42 @@
+@startuml sequence-uc-09-lihat-profil-publik-toko
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-09: Lihat Profil Publik Toko**
+
+actor "Pengunjung /\nPembeli" as User
+boundary "Blade View\n(storefront/store)" as View
+control "StorePublic\nController" as Ctrl
+entity "Store / Product /\nProductReview" as Model
+database "MySQL\n(stores, products, orders, reviews)" as DB
+
+User -> Ctrl : GET /toko/{slug}
+activate Ctrl
+Ctrl -> Model : Store::where('slug', slug)->first()
+activate Model
+Model -> DB : SELECT * FROM stores WHERE slug = ?
+DB --> Model : Row store / null
+Model --> Ctrl : Store / null
+deactivate Model
+
+alt Toko tidak ditemukan atau status != active
+  Ctrl --> View : Render HTTP 404 ("Toko sedang tidak aktif")
+  View --> User : Tampilkan pesan toko tidak aktif
+else Toko aktif
+  Ctrl -> Model : Hitung total produk aktif, pesanan selesai, & rating rata-rata
+  Model -> DB : SELECT COUNT/AVG agregat untuk store_id
+  DB --> Model : Statistik ringkas toko
+  Ctrl -> Model : Ambil produk aktif toko (filter lokal & pagination)
+  Model -> DB : SELECT products WHERE store_id = ? AND status = 'active'
+  DB --> Model : Paginator produk toko
+  Ctrl -> Model : Ambil ulasan terbaru milik toko
+  Model -> DB : SELECT product_reviews WHERE is_visible = 1
+  DB --> Model : Paginator ulasan
+  Ctrl --> View : Render header toko, tab Produk, & tab Ulasan
+  View --> User : Tampilkan profil publik toko
+end
+deactivate Ctrl
+@enduml

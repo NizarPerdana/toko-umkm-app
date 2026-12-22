@@ -1,0 +1,41 @@
+@startuml activity-lap-01-dashboard-kpi-toko
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — LAP-01: Dashboard KPI & Grafik Kinerja Toko**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Dashboard Toko";
+:Memilih preset periode\n(Hari Ini / 7 Hari / 30 Hari / Bulan Ini / Kustom);
+
+|Sistem (Laravel)|
+:Verifikasi hak akses penjual & toko `active` (Policy);
+:Panggil `ReportService::getSellerDashboard(store_id, date_range)`;
+
+|Basis Data (MySQL)|
+:Agregasi `orders`: omzet kotor, omzet bersih,\ntotal pesanan, pesanan perlu diproses, nilai rata-rata (AOV);
+:Agregasi `orders` per hari (tren 30 hari) & per status;
+:Hitung jumlah SKU stok menipis (`stock <= low_stock_threshold`);
+:Ambil `available_balance` & `pending_balance` dari `store_wallets`;
+
+|Sistem (Laravel)|
+:Render kartu KPI ringkasan & daftar pesanan terbaru;
+:Kirim dataset JSON ke komponen grafik **Chart.js** (EXP-03)\n(Line Chart tren omzet & Doughnut distribusi status);
+
+|Pemilik Toko (Penjual)|
+if (Data transaksi tersedia pada periode?) then (Ya)
+  :Memantau KPI, tren penjualan, & peringatan stok menipis;
+else (Tidak)
+  :Melihat kartu KPI bernilai 0 & pesan state kosong;
+endif
+stop
+@enduml

@@ -1,0 +1,43 @@
+@startuml sequence-uc-35-moderasi-ulasan
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-35: Moderasi Ulasan**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/reviews)" as View
+control "AdminReview\nController" as Ctrl
+control "AuditLogService" as Audit
+entity "ProductReview /\nProduct / Store" as Model
+database "MySQL InnoDB" as DB
+
+Admin -> Ctrl : GET /admin/reviews?rating=&visible=&q=
+activate Ctrl
+Ctrl -> Model : Query product_reviews lintas toko + pagination
+Model -> DB : SELECT product_reviews JOIN products, stores, users
+DB --> Model : Paginator ulasan
+Ctrl --> View : Render daftar moderasi ulasan
+deactivate Ctrl
+
+Admin -> Ctrl : POST /admin/reviews/{review}/moderate (action, note?)
+activate Ctrl
+Ctrl -> DB : BEGIN TRANSACTION
+alt action = toggle_visibility (Sembunyikan / Tampilkan)
+  Ctrl -> Model : update(is_visible = !is_visible, moderation_note)
+  Model -> DB : UPDATE product_reviews SET is_visible=? WHERE id=?
+else action = delete (Soft Delete ulasan spam)
+  Ctrl -> Model : delete() [soft delete]
+  Model -> DB : UPDATE product_reviews SET deleted_at=NOW() WHERE id=?
+end
+Ctrl -> Model : Hitung ulang avg_rating & reviews_count (hanya is_visible=1)
+Model -> DB : UPDATE products & stores
+Ctrl -> Audit : record('review.moderated', ...) (UC-60)
+Audit -> DB : INSERT INTO audit_logs (...)
+Ctrl -> DB : COMMIT
+Ctrl --> View : Redirect back + flash "Moderasi ulasan diterapkan"
+View --> Admin : Daftar ulasan terperbarui
+deactivate Ctrl
+@enduml

@@ -1,0 +1,49 @@
+@startuml sequence-lap-02-laporan-penjualan-periode
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-02: Laporan Penjualan per Periode**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View +\nChart.js" as View
+control "SellerReport\nController" as Ctrl
+control "ReportFilterRequest" as Req
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(orders, order_items)" as DB
+
+Seller -> Ctrl : GET /seller/reports/sales?from=&to=&group_by=&status=
+activate Ctrl
+Ctrl -> Req : validate() [start_date <= end_date]
+activate Req
+alt Filter tanggal tidak valid
+  Req --> Ctrl : ValidationException
+  Ctrl --> View : Redirect back + error rentang tanggal
+else Filter valid
+  Req --> Ctrl : Validated filter
+  Ctrl -> Svc : getSalesReport(store.id, filter)
+  activate Svc
+  Svc -> DB : Agregasi orders & order_items per periode\n(subtotal, ongkir, diskon, komisi, bersih, estimasi laba kotor)
+  DB --> Svc : Ringkasan & baris invoice
+  Svc --> Ctrl : Dataset laporan penjualan
+  deactivate Svc
+  Ctrl --> View : Render kartu total, tabel invoice, & Combo Chart (EXP-03)
+
+  alt Ekspor = Cetak / PDF
+    Seller -> Ctrl : GET /seller/reports/sales/export-pdf
+    Ctrl -> Exp : Export PDF via DomPDF (EXP-01)
+    Exp --> Seller : Download PDF
+  else Ekspor = Excel (.xlsx)
+    Seller -> Ctrl : GET /seller/reports/sales/export-excel
+    Ctrl -> Exp : Export XLSX via Maatwebsite/Excel (EXP-02)
+    Exp --> Seller : Download .xlsx
+  else Selesai
+    View --> Seller : Tetap di halaman laporan
+  end
+end
+deactivate Req
+deactivate Ctrl
+@enduml

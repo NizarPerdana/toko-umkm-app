@@ -1,0 +1,63 @@
+@startuml sequence-uc-56-verifikasi-pencairan-dana
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-56: Verifikasi & Proses Pencairan Dana**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/withdrawals)" as View
+control "AdminWithdrawal\nController" as Ctrl
+control "WalletService &\nAuditLogService" as Svc
+collections "Laravel Storage\n(local/withdrawal-proofs)" as Storage
+database "MySQL InnoDB\n(withdrawals, wallets, audit_logs)" as DB
+
+Admin -> Ctrl : GET /admin/withdrawals/{withdrawal}
+activate Ctrl
+Ctrl -> DB : SELECT withdrawal, store, snapshot rekening, riwayat saldo
+Ctrl --> View : Render halaman verifikasi pencairan dana
+deactivate Ctrl
+
+alt Keputusan = Setujui & Transfer Dana
+  Admin -> Ctrl : POST /admin/withdrawals/{id}/approve (transfer_reference, proof_file)
+  activate Ctrl
+  Ctrl -> Ctrl : Validasi bukti transfer (jpg/png/pdf <= 5 MB)
+  alt Validasi berkas gagal
+    Ctrl --> View : Redirect back + error validasi
+  else Validasi lolos
+    Ctrl -> Storage : storeAs(uuid, proof_file)
+    Storage --> Ctrl : proof_path
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> DB : SELECT withdrawals & store_wallets FOR UPDATE
+    Ctrl -> DB : UPDATE store_wallets SET held_withdrawal -= amount
+    Ctrl -> DB : UPDATE withdrawals SET status='paid', proof_path, transfer_reference, processed_by
+    Ctrl -> DB : INSERT INTO wallet_transactions (type='withdrawal_paid')
+    Ctrl -> Svc : AuditLogService::record('withdrawal.paid', ...) (UC-60)
+    Svc -> DB : INSERT INTO audit_logs (...)
+    Ctrl -> DB : COMMIT
+    Ctrl -> DB : INSERT notification "Dana Telah Ditransfer" ke Penjual
+    Ctrl --> View : Redirect /admin/withdrawals + flash "Pencairan selesai"
+  end
+  deactivate Ctrl
+else Keputusan = Tolak Pengajuan
+  Admin -> Ctrl : POST /admin/withdrawals/{id}/reject (rejection_reason)
+  activate Ctrl
+  alt Alasan penolakan kosong
+    Ctrl --> View : Redirect back + error "Alasan wajib diisi"
+  else Alasan terisi
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> DB : SELECT withdrawals & store_wallets FOR UPDATE
+    Ctrl -> DB : UPDATE store_wallets SET held_withdrawal-=amount, available_balance+=amount
+    Ctrl -> DB : UPDATE withdrawals SET status='rejected', rejection_reason, processed_by
+    Ctrl -> DB : INSERT INTO wallet_transactions (type='withdrawal_rejected', credit=amount)
+    Ctrl -> Svc : AuditLogService::record('withdrawal.rejected', ...) (UC-60)
+    Svc -> DB : INSERT INTO audit_logs (...)
+    Ctrl -> DB : COMMIT
+    Ctrl -> DB : INSERT notification penolakan & pengembalian saldo ke Penjual
+    Ctrl --> View : Redirect /admin/withdrawals + flash "Pengajuan ditolak"
+  end
+  deactivate Ctrl
+end
+@enduml

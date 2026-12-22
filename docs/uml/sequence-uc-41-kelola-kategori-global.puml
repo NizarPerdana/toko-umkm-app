@@ -1,0 +1,58 @@
+@startuml sequence-uc-41-kelola-kategori-global
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-41: Kelola Kategori Global (Induk - Subkategori)**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/categories)" as View
+control "AdminCategory\nController" as Ctrl
+control "CategoryRequest &\nCache" as Svc
+collections "Laravel Storage\n(public/categories)" as Storage
+entity "Category\n(Model)" as Model
+database "MySQL\n(categories, products)" as DB
+
+Admin -> Ctrl : GET /admin/categories
+activate Ctrl
+Ctrl -> Model : with('children')->withCount('products')->whereNull('parent_id')->get()
+Model -> DB : SELECT hierarki categories + jumlah produk
+DB --> Model : Pohon kategori
+Ctrl --> View : Render daftar hierarki kategori
+deactivate Ctrl
+
+alt Aksi = Tambah / Ubah Kategori
+  Admin -> Ctrl : POST/PUT /admin/categories (name, slug, parent_id?, icon?, is_active)
+  activate Ctrl
+  Ctrl -> Svc : validate(CategoryRequest) [slug unik, parent != self]
+  alt Validasi gagal
+    Svc --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors
+  else Validasi lolos
+    alt Ada file ikon baru
+      Ctrl -> Storage : storeAs(uuid, icon)
+      Storage --> Ctrl : icon_path
+    end
+    Ctrl -> Model : create / update(validated)
+    Model -> DB : INSERT/UPDATE categories (...)
+    Ctrl -> Svc : Cache::forget('categories.menu')
+    Ctrl --> View : Redirect /admin/categories + flash sukses
+  end
+  deactivate Ctrl
+else Aksi = Hapus / Nonaktifkan
+  Admin -> Ctrl : DELETE /admin/categories/{category}
+  activate Ctrl
+  Ctrl -> DB : Cek COUNT children & COUNT products terkait
+  alt Masih memiliki subkategori atau produk
+    Ctrl --> View : Redirect back ("Kategori masih digunakan, silakan nonaktifkan")
+  else Tidak digunakan
+    Ctrl -> Model : delete() [soft delete]
+    Model -> DB : UPDATE categories SET deleted_at=NOW() WHERE id=?
+    Ctrl -> Svc : Cache::forget('categories.menu')
+    Ctrl --> View : Redirect /admin/categories + flash dihapus
+  end
+  deactivate Ctrl
+end
+@enduml

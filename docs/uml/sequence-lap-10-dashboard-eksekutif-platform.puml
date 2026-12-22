@@ -1,0 +1,33 @@
+@startuml sequence-lap-10-dashboard-eksekutif-platform
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-10: Dashboard Eksekutif Platform (GMV & Operasional)**
+
+actor "Admin Platform" as Admin
+boundary "Blade View +\nChart.js (EXP-03)" as View
+control "AdminDashboard\nController" as Ctrl
+control "RoleMiddleware\n(role:admin)" as Mw
+control "ReportService" as Svc
+database "MySQL InnoDB\n(orders, stores, payments, withdrawals)" as DB
+
+Admin -> Ctrl : GET /admin/dashboard?range=12m
+activate Ctrl
+Ctrl -> Mw : Verifikasi role:admin
+Mw --> Ctrl : Allowed
+Ctrl -> Svc : getAdminDashboard(dateRange)
+activate Svc
+Svc -> DB : Agregasi GMV & komisi platform
+Svc -> DB : COUNT stores (active, pending)
+Svc -> DB : COUNT antrean pending (payments, complaints, withdrawals)
+Svc -> DB : Agregasi tren GMV & komisi per bulan + status pesanan lintas toko
+DB --> Svc : Dataset KPI & grafik eksekutif
+Svc --> Ctrl : DTO Dashboard Admin
+deactivate Svc
+Ctrl --> View : Render kartu KPI, tugas verifikasi cepat, Line Chart GMV,\n& Bar Chart status pesanan (EXP-03)
+deactivate Ctrl
+View --> Admin : Pantau kesehatan platform & antrean pending
+@enduml

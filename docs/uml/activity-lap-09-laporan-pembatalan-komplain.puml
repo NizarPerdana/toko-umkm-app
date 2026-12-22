@@ -1,0 +1,40 @@
+@startuml activity-lap-09-laporan-pembatalan-komplain
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — LAP-09: Laporan Pembatalan, Retur & Komplain Pesanan**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Laporan Pembatalan & Komplain";
+:Memilih rentang tanggal & jenis status\n(Semua / Dibatalkan / Komplain / Dikembalikan);
+
+|Sistem (Laravel)|
+:Validasi filter & scope `store_id`;
+:Panggil `ReportService::getCancellationReport(store_id, filter)`;
+
+|Basis Data (MySQL)|
+:Hitung *cancellation rate* = (pesanan batal / total pesanan) * 100%;
+:SELECT daftar `orders` batal/retur & `order_complaints`\nbeserta pihak pembatal, alasan, nilai terdampak, & status refund;
+:GROUP BY alasan pembatalan/komplain terbanyak;
+
+|Sistem (Laravel)|
+:Tampilkan kartu rasio pembatalan & nilai transaksi terdampak,\ntabel detail kasus, serta Bar Chart distribusi alasan (EXP-03);
+
+|Pemilik Toko (Penjual)|
+if (Ingin ekspor laporan?) then (PDF)
+  :Menekan "Ekspor PDF" -> **EXP-01**;
+elseif (Excel .xlsx) then
+  :Menekan "Ekspor Excel" -> **EXP-02**;
+else (Selesai)
+endif
+stop
+@enduml

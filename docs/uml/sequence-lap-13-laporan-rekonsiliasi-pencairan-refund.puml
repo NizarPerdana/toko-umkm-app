@@ -1,0 +1,41 @@
+@startuml sequence-lap-13-laporan-rekonsiliasi-pencairan-refund
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — LAP-13: Laporan Rekonsiliasi Pencairan Dana & Refund**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/reports/reconciliation)" as View
+control "AdminReport\nController" as Ctrl
+control "ReportService" as Svc
+control "DomPDF / Excel\n(EXP-01 / EXP-02)" as Exp
+database "MySQL InnoDB\n(withdrawals, refunds, stores, orders)" as DB
+
+Admin -> Ctrl : GET /admin/reports/reconciliation?from=&to=&type=&status=
+activate Ctrl
+Ctrl -> Svc : getReconciliationReport(filter)
+activate Svc
+Svc -> DB : SELECT withdrawals JOIN stores & admin pemroses
+Svc -> DB : SELECT refunds JOIN orders & admin pemroses
+Svc -> DB : Hitung subtotal nominal per status rekonsiliasi bank
+DB --> Svc : Dataset pencairan & refund
+Svc --> Ctrl : DTO rekonsiliasi keuangan
+deactivate Svc
+Ctrl --> View : Render ringkasan dana keluar/tertunda & tabel audit referensi
+
+alt Ekspor = PDF
+  Admin -> Ctrl : GET /admin/reports/reconciliation/export-pdf
+  Ctrl -> Exp : Generate PDF (EXP-01)
+  Exp --> Admin : Download PDF
+else Ekspor = Excel (.xlsx)
+  Admin -> Ctrl : GET /admin/reports/reconciliation/export-excel
+  Ctrl -> Exp : Generate XLSX (EXP-02)
+  Exp --> Admin : Download .xlsx
+else Selesai
+  View --> Admin : Tinjau laporan di browser
+end
+deactivate Ctrl
+@enduml

@@ -1,0 +1,60 @@
+@startuml sequence-uc-18-verifikasi-pembayaran
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-18: Verifikasi Pembayaran (Terima / Tolak)**
+
+actor "Admin Platform" as Admin
+boundary "Blade View\n(admin/payments)" as View
+control "AdminPayment\nController" as Ctrl
+control "PaymentService &\nAuditLogService" as Svc
+entity "Payment / Order /\nStoreWallet" as Model
+database "MySQL InnoDB" as DB
+
+Admin -> Ctrl : GET /admin/payments/{payment}
+activate Ctrl
+Ctrl -> Model : Load payment, order_group, orders, & pratinjau bukti
+Model -> DB : SELECT payments, order_groups, orders
+DB --> Model : Detail pembayaran
+Ctrl --> View : Render halaman verifikasi pembayaran
+deactivate Ctrl
+
+Admin -> Ctrl : POST /admin/payments/{payment}/verify (decision, rejection_reason?)
+activate Ctrl
+Ctrl -> Svc : verify(admin, payment, decision, reason)
+activate Svc
+
+alt decision = approve (Terima / Valid)
+  Svc -> DB : BEGIN TRANSACTION
+  Svc -> DB : SELECT payments FOR UPDATE (lockForUpdate)
+  Svc -> Model : payment->update(status='paid', verified_by, verified_at)
+  Svc -> Model : orders->update(status='diproses') + insert OrderStatusHistory
+  Svc -> Model : StoreWallet::increment('pending_balance', netAmount per toko)
+  Svc -> Svc : AuditLogService::record('payment.approved', ...) (UC-60)
+  Svc -> DB : INSERT INTO audit_logs (...)
+  Svc -> DB : COMMIT
+  Svc -> DB : INSERT notifications (Pembeli: lunas, Penjual: pesanan baru)
+  Svc --> Ctrl : Approved
+  Ctrl --> View : Redirect back + flash "Pembayaran disetujui"
+else decision = reject (Tolak / Tidak Valid)
+  alt Alasan penolakan kosong
+    Svc --> Ctrl : ValidationException("Alasan wajib diisi")
+    Ctrl --> View : Redirect back + error validasi
+  else Alasan terisi
+    Svc -> DB : BEGIN TRANSACTION
+    Svc -> Model : payment->update(status='unpaid', rejection_reason, verified_by)
+    Svc -> Model : orders->update(status='menunggu_pembayaran') + insert History
+    Svc -> Svc : AuditLogService::record('payment.rejected', ...) (UC-60)
+    Svc -> DB : INSERT INTO audit_logs (...)
+    Svc -> DB : COMMIT
+    Svc -> DB : INSERT notifications (Pembeli: unggah ulang bukti + alasan)
+    Svc --> Ctrl : Rejected
+    Ctrl --> View : Redirect back + flash "Bukti pembayaran ditolak"
+  end
+end
+deactivate Svc
+deactivate Ctrl
+@enduml

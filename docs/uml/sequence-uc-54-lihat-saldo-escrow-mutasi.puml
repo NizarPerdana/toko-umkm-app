@@ -1,0 +1,37 @@
+@startuml sequence-uc-54-lihat-saldo-escrow-mutasi
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-54: Lihat Saldo Escrow & Riwayat Mutasi Saldo**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/wallet)" as View
+control "SellerWallet\nController" as Ctrl
+control "EnsureStoreIsActive" as Mw
+entity "StoreWallet /\nWalletTransaction / Withdrawal" as Model
+database "MySQL\n(store_wallets, wallet_transactions, withdrawals)" as DB
+
+Seller -> Ctrl : GET /seller/wallet?type=&from=&to=
+activate Ctrl
+Ctrl -> Mw : Verifikasi toko aktif & kepemilikan
+Mw --> Ctrl : OK
+
+Ctrl -> Model : StoreWallet::where('store_id', store.id)->firstOrFail()
+Model -> DB : SELECT available_balance, pending_balance, held_withdrawal
+DB --> Model : Ringkasan saldo
+
+Ctrl -> Model : WalletTransaction::where('wallet_id', id)->filter(params)->latest()->paginate()
+Model -> DB : SELECT mutasi buku besar berhalaman
+DB --> Model : Paginator wallet_transactions
+
+Ctrl -> Model : Withdrawal::where('store_id', store.id)->latest()->limit(10)->get()
+Model -> DB : SELECT pengajuan pencairan terbaru toko
+DB --> Model : Daftar withdrawals
+
+Ctrl --> View : Render 3 kartu saldo, tabel mutasi ledger,\ntombol Ajukan Pencairan (UC-55), & pintas LAP-08
+View --> Seller : Tampilkan kondisi keuangan toko
+deactivate Ctrl
+@enduml

@@ -1,0 +1,48 @@
+@startuml activity-uc-35-moderasi-ulasan
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-35: Moderasi Ulasan**
+
+|Admin Platform|
+start
+:Membuka menu "Moderasi Ulasan";
+
+|Sistem (Laravel)|
+|Basis Data (MySQL)|
+:SELECT daftar `product_reviews` lintas toko\n(filter rating, status tampil, kata kunci spam);
+|Sistem (Laravel)|
+:Tampilkan daftar ulasan beserta produk, toko, & penulis;
+
+|Admin Platform|
+:Memilih ulasan yang melanggar / spam;
+if (Pilih tindakan moderasi?) then (Sembunyikan / Tampilkan)
+  :Mengubah status visibilitas & isi catatan moderasi;
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :UPDATE `product_reviews` SET `is_visible = toggle`;
+  :Hitung ulang rata-rata rating `products` & `stores`\n(hanya dari ulasan `is_visible = true`);
+  :INSERT jejak ke `audit_logs` (UC-60);
+  :COMMIT transaksi;
+else (Hapus / Soft Delete)
+  :Mengonfirmasi penghapusan ulasan spam;
+  |Basis Data (MySQL)|
+  :Mulai `DB::transaction()`;
+  :Soft delete baris `product_reviews`;
+  :Hitung ulang rata-rata rating `products` & `stores`;
+  :INSERT jejak ke `audit_logs` (UC-60);
+  :COMMIT transaksi;
+endif
+
+|Sistem (Laravel)|
+:Tampilkan pesan "Moderasi ulasan berhasil diterapkan";
+stop
+@enduml

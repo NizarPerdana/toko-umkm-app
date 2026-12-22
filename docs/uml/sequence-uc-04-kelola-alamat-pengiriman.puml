@@ -1,0 +1,80 @@
+@startuml sequence-uc-04-kelola-alamat-pengiriman
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-04: Kelola Multi-Alamat Pengiriman**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(buyer/addresses)" as View
+control "AddressController" as Ctrl
+control "AddressPolicy &\nAddressRequest" as Auth
+entity "UserAddress\n(Model)" as Model
+database "MySQL\n(user_addresses)" as DB
+
+Buyer -> Ctrl : GET /addresses
+activate Ctrl
+Ctrl -> Model : where('user_id', auth()->id())->get()
+activate Model
+Model -> DB : SELECT * FROM user_addresses WHERE user_id = ?
+DB --> Model : Daftar alamat
+Model --> Ctrl : Collection<UserAddress>
+deactivate Model
+Ctrl --> View : Render daftar alamat
+deactivate Ctrl
+
+alt Aksi = Tambah Alamat
+  Buyer -> Ctrl : POST /addresses (data alamat, is_default?)
+  activate Ctrl
+  Ctrl -> Auth : validate(AddressRequest)
+  alt Validasi gagal
+    Auth --> Ctrl : Errors
+    Ctrl --> View : Redirect back + error validasi
+  else Validasi lolos
+    Ctrl -> DB : BEGIN TRANSACTION
+    alt Ditandai utama atau alamat pertama
+      Ctrl -> Model : update other addresses is_default = false
+      Model -> DB : UPDATE user_addresses SET is_default = 0 WHERE user_id = ?
+    end
+    Ctrl -> Model : create(validated)
+    Model -> DB : INSERT INTO user_addresses (...)
+    Ctrl -> DB : COMMIT
+    Ctrl --> View : Redirect /addresses + flash sukses
+  end
+  deactivate Ctrl
+else Aksi = Ubah / Jadikan Utama
+  Buyer -> Ctrl : PUT /addresses/{address}
+  activate Ctrl
+  Ctrl -> Auth : authorize('update', address)
+  alt Policy menolak (bukan milik user)
+    Auth --> Ctrl : 403 Forbidden
+    Ctrl --> View : Render error 403
+  else Policy mengizinkan
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> Model : reset is_default (bila perlu) & update(validated)
+    Model -> DB : UPDATE user_addresses SET ... WHERE id = ?
+    Ctrl -> DB : COMMIT
+    Ctrl --> View : Redirect /addresses + flash diperbarui
+  end
+  deactivate Ctrl
+else Aksi = Hapus Alamat
+  Buyer -> Ctrl : DELETE /addresses/{address}
+  activate Ctrl
+  Ctrl -> Auth : authorize('delete', address)
+  alt Policy menolak
+    Auth --> Ctrl : 403 Forbidden
+    Ctrl --> View : Render error 403
+  else Policy mengizinkan
+    Ctrl -> Model : delete() [soft delete]
+    Model -> DB : UPDATE user_addresses SET deleted_at = NOW() WHERE id = ?
+    alt Alamat yang dihapus adalah utama
+      Ctrl -> Model : tetapkan alamat tersisa terbaru sebagai is_default = true
+      Model -> DB : UPDATE user_addresses SET is_default = 1 WHERE id = ?
+    end
+    Ctrl --> View : Redirect /addresses + flash dihapus
+  end
+  deactivate Ctrl
+end
+@enduml

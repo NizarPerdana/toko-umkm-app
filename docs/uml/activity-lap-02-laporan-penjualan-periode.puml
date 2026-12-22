@@ -1,0 +1,41 @@
+@startuml activity-lap-02-laporan-penjualan-periode
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — LAP-02: Laporan Penjualan per Periode**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Laporan Penjualan";
+:Mengatur filter rentang tanggal, pengelompokan\n(harian/mingguan/bulanan), & status pesanan;
+:Menekan "Tampilkan Laporan";
+
+|Sistem (Laravel)|
+:Validasi parameter tanggal (`start_date <= end_date`);
+if (Filter valid?) then (Tidak)
+  :Tampilkan pesan error rentang tanggal;
+  stop
+else (Ya)
+  :Panggil `ReportService::getSalesReport(store_id, filter)`;
+  |Basis Data (MySQL)|
+  :Query agregasi `orders` & `order_items` per periode\n(subtotal, ongkir, diskon toko, komisi, pendapatan bersih,\nserta estimasi laba kotor jika `cost_price` diisi);
+  |Sistem (Laravel)|
+  :Tampilkan kartu ringkasan total, tabel rincian invoice,\ndan Bar/Combo Chart omzet kotor vs bersih (EXP-03);
+  |Pemilik Toko (Penjual)|
+  if (Ingin ekspor laporan?) then (Cetak / PDF)
+    :Menekan "Ekspor PDF" -> proses **EXP-01** (DomPDF);
+  elseif (Excel .xlsx) then
+    :Menekan "Ekspor Excel" -> proses **EXP-02** (Maatwebsite/Excel);
+  else (Selesai)
+  endif
+  stop
+endif
+@enduml

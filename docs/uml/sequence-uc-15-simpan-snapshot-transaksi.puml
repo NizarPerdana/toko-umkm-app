@@ -1,0 +1,44 @@
+@startuml sequence-uc-15-simpan-snapshot-transaksi
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-15: Simpan Snapshot Transaksi & Order Group**
+
+control "CheckoutService\n(dalam DB::transaction)" as Svc
+entity "Setting / OrderGroup /\nOrder / OrderItem" as Model
+entity "OrderStatusHistory" as Hist
+database "MySQL InnoDB" as DB
+
+Svc -> Svc : Generate group_code unik (GRP-YYYYMMDD-XXXXX)
+Svc -> Model : Setting::get('default_commission_rate')
+Model -> DB : SELECT value FROM settings WHERE key='default_commission_rate'
+DB --> Model : commissionRate
+
+Svc -> Model : OrderGroup::create(user_id, totals, grand_total, status)
+activate Model
+Model -> DB : INSERT INTO order_groups (...)
+DB --> Model : order_group_id
+Model --> Svc : OrderGroup
+deactivate Model
+
+loop Untuk setiap grup toko dalam checkout
+  Svc -> Svc : Generate invoice_no unik (INV-YYYYMMDD-XXXX)\nSalin snapshot alamat penerima & hitung commission_amount (BR-08)
+  Svc -> Model : Order::create(group_id, store_id, snapshots, costs, commission, 'menunggu_pembayaran')
+  Model -> DB : INSERT INTO orders (...)
+  DB --> Model : order_id
+
+  loop Untuk setiap item dalam toko ini
+    Svc -> Svc : Salin snapshot nama produk, varian, SKU,\nharga jual, harga modal (opsional), berat, subtotal
+    Svc -> Model : OrderItem::create(order_id, snapshots, qty, subtotal)
+    Model -> DB : INSERT INTO order_items (...)
+  end
+
+  Svc -> Hist : OrderStatusHistory::create(order_id, 'menunggu_pembayaran')
+  Hist -> DB : INSERT INTO order_status_histories (...)
+end
+
+Svc --> Svc : Kembalikan OrderGroup & Collection<Order>
+@enduml

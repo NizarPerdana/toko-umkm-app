@@ -1,0 +1,42 @@
+@startuml activity-uc-48-atur-batas-min-stok-alert
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-48: Atur Batas Minimum Stok & Peringatan Stok Menipis**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka menu "Inventaris & Stok" / pengaturan produk;
+:Mengubah nilai `low_stock_threshold` pada produk/varian;
+:Menekan "Simpan Batas Minimum";
+
+|Sistem (Laravel)|
+:Cek otorisasi kepemilikan toko (Policy);
+:Validasi nilai bilangan bulat >= 0;
+if (Validasi lolos?) then (Tidak)
+  :Tampilkan pesan error validasi;
+  stop
+else (Ya)
+  |Basis Data (MySQL)|
+  :UPDATE `low_stock_threshold` pada `products` / `product_variants`;
+  |Sistem (Laravel)|
+  if (Stok saat ini <= `low_stock_threshold` baru?) then (Ya)
+    :Tandai item berstatus `Stok Menipis` / `Habis`;
+    :Tampilkan badge peringatan di Dashboard KPI Toko (LAP-01)\ndan Laporan Inventaris (LAP-05);
+    :Buat notifikasi in-app pengingat restok;
+  else (Tidak)
+    :Tandai item berstatus `Stok Aman`;
+  endif
+  |Pemilik Toko (Penjual)|
+  :Melihat status peringatan stok terbaru;
+  stop
+endif
+@enduml

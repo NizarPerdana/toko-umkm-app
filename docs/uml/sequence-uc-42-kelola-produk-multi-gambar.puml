@@ -1,0 +1,59 @@
+@startuml sequence-uc-42-kelola-produk-multi-gambar
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-42: Kelola Produk & Multi-Gambar**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/products)" as View
+control "SellerProduct\nController" as Ctrl
+control "EnsureStoreIsActive &\nProductPolicy / Request" as Guard
+collections "Laravel Storage\n(public/products)" as Storage
+entity "Product /\nProductImage" as Model
+database "MySQL InnoDB" as DB
+
+Seller -> Ctrl : GET /seller/products
+activate Ctrl
+Ctrl -> Guard : Cek store.status == active
+Ctrl -> DB : SELECT products WHERE store_id=? (filter status & search)
+Ctrl --> View : Render daftar produk toko
+deactivate Ctrl
+
+alt Aksi = Tambah / Ubah Produk
+  Seller -> Ctrl : POST/PUT /seller/products (metadata, harga, berat, images[], primary_index)
+  activate Ctrl
+  Ctrl -> Guard : authorize() & validate() [gambar jpg/png/webp <= 2 MB, harga > 0]
+  alt Validasi gagal
+    Guard --> Ctrl : ValidationException
+    Ctrl --> View : Redirect back + errors per kolom
+  else Validasi lolos
+    Ctrl -> DB : BEGIN TRANSACTION
+    Ctrl -> Model : create / update products (generate slug unik)
+    Model -> DB : INSERT/UPDATE products (...)
+    Ctrl -> Storage : Simpan foto baru (UUID)
+    Storage --> Ctrl : Paths foto
+    Ctrl -> Model : INSERT/UPDATE product_images (is_primary, sort_order)
+    Model -> DB : INSERT/UPDATE product_images (...)
+    Ctrl -> DB : COMMIT
+    Ctrl --> View : Redirect ke tab Varian/SKU (UC-43) atau daftar produk
+  end
+  deactivate Ctrl
+else Aksi = Hapus / Arsipkan Produk
+  Seller -> Ctrl : DELETE /seller/products/{product}
+  activate Ctrl
+  Ctrl -> Guard : authorize('delete', product)
+  Ctrl -> DB : SELECT COUNT(*) FROM order_items WHERE product_id=? (BR-06)
+  alt Pernah ditransaksikan
+    Ctrl -> Model : update(status='archived') + delete() [soft delete]
+    Model -> DB : UPDATE products SET status='archived', deleted_at=NOW()
+  else Belum pernah ditransaksikan
+    Ctrl -> Model : delete() & hapus berkas gambar terkait
+    Model -> DB : DELETE/SoftDelete products & product_images
+  end
+  Ctrl --> View : Redirect /seller/products + flash "Produk dihapus/diarsipkan"
+  deactivate Ctrl
+end
+@enduml

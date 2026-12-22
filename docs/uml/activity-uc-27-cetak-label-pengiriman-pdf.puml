@@ -1,0 +1,35 @@
+@startuml activity-uc-27-cetak-label-pengiriman-pdf
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+skinparam ActivityBackgroundColor #FFFFFF
+skinparam ActivityBorderColor #2563EB
+skinparam ActivityDiamondBackgroundColor #FEF3C7
+skinparam ActivityDiamondBorderColor #D97706
+skinparam SwimlaneBorderColor #64748B
+skinparam SwimlaneTitleBackgroundColor #F1F5F9
+
+title **Activity Diagram — UC-27: Cetak Label Pengiriman (PDF)**
+
+|Pemilik Toko (Penjual)|
+start
+:Membuka pesanan berstatus `diproses` / `dikemas` / `dikirim`;
+:Menekan tombol "Cetak Label Pengiriman";
+
+|Sistem (Laravel)|
+:Cek otorisasi OrderPolicy (`store_id` = toko penjual);
+if (Akses valid?) then (Tidak)
+  :Kembalikan HTTP 403 Forbidden;
+  stop
+else (Ya)
+  |Basis Data (MySQL)|
+  :Ambil snapshot alamat penerima, profil pengirim (toko),\nberat total, layanan kurir, nomor resi (jika ada),\ndan daftar item `order_items`;
+  |Sistem (Laravel)|
+  :Render template Blade `pdf.shipping-label` (ukuran A6/thermal-friendly)\ndengan `barryvdh/laravel-dompdf`;
+  :Tampilkan stream PDF siap cetak `Label-{invoice_no}.pdf`;
+  |Pemilik Toko (Penjual)|
+  :Mencetak label & menempelkan pada paket;
+  stop
+endif
+@enduml

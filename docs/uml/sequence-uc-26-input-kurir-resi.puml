@@ -1,0 +1,43 @@
+@startuml sequence-uc-26-input-kurir-resi
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-26: Input Kurir & Nomor Resi**
+
+actor "Pemilik Toko\n(Penjual)" as Seller
+boundary "Blade View\n(seller/orders/show)" as View
+control "SellerOrder\nController" as Ctrl
+control "OrderPolicy &\nShipOrderRequest" as Guard
+entity "Order / Setting /\nOrderStatusHistory" as Model
+database "MySQL InnoDB" as DB
+
+Seller -> Ctrl : POST /seller/orders/{order}/ship (courier_name, tracking_number, note?)
+activate Ctrl
+Ctrl -> Guard : authorize('manage', order), cek status=dikemas,\nvalidate() [resi min 5 karakter]
+activate Guard
+alt Validasi atau status gagal
+  Guard --> Ctrl : ValidationException / InvalidState
+  Ctrl --> View : Redirect back + pesan error
+else Validasi lolos
+  Guard --> Ctrl : Validated
+  Ctrl -> Model : Setting::get('auto_complete_days', 7)
+  Model -> DB : SELECT value FROM settings WHERE key='auto_complete_days'
+  DB --> Model : N hari
+
+  Ctrl -> DB : BEGIN TRANSACTION
+  Ctrl -> Model : order->update(status='dikirim', courier_name, tracking_number,\nshipped_at=now(), auto_complete_at=now()+N hari)
+  Model -> DB : UPDATE orders SET status='dikirim', ... WHERE id=?
+  Ctrl -> Model : OrderStatusHistory::create(order_id, 'dikirim', kurir & resi)
+  Model -> DB : INSERT INTO order_status_histories (...)
+  Ctrl -> DB : COMMIT
+
+  Ctrl -> DB : INSERT notification "Pesanan Dikirim + Resi" ke Pembeli
+  Ctrl --> View : Redirect back + flash "Pesanan ditandai dikirim"
+  View --> Seller : Status berubah menjadi Dikirim
+end
+deactivate Guard
+deactivate Ctrl
+@enduml

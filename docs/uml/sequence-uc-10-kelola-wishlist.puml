@@ -1,0 +1,63 @@
+@startuml sequence-uc-10-kelola-wishlist
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-10: Kelola Wishlist**
+
+actor "Pembeli\n(Customer)" as Buyer
+boundary "Blade View\n(wishlist / produk)" as View
+control "WishlistController" as Ctrl
+control "Auth Middleware" as Auth
+entity "Wishlist\n(Model)" as Model
+database "MySQL\n(wishlists, products)" as DB
+
+alt Aksi = Tambah / Toggle Wishlist
+  Buyer -> Ctrl : POST /wishlist/{product}/toggle
+  activate Ctrl
+  Ctrl -> Auth : Cek user terautentikasi
+  alt Belum login
+    Auth --> Ctrl : Unauthenticated
+    Ctrl --> View : Redirect /login (atau HTTP 401 JSON)
+  else Sudah login
+    Ctrl -> Model : where(user_id, product_id)->first()
+    activate Model
+    Model -> DB : SELECT * FROM wishlists WHERE user_id=? AND product_id=?
+    DB --> Model : Row / null
+    alt Sudah ada di wishlist
+      Model -> DB : DELETE FROM wishlists WHERE id=?
+      Model --> Ctrl : status = removed
+      Ctrl --> View : JSON/flash "Dihapus dari Wishlist"
+    else Belum ada
+      Model -> DB : INSERT INTO wishlists (user_id, product_id)
+      Model --> Ctrl : status = added
+      Ctrl --> View : JSON/flash "Ditambahkan ke Wishlist"
+    end
+    deactivate Model
+    View --> Buyer : Perbarui ikon hati wishlist
+  end
+  deactivate Ctrl
+else Aksi = Lihat / Kelola Halaman Wishlist
+  Buyer -> Ctrl : GET /wishlist
+  activate Ctrl
+  Ctrl -> Model : with('product.store','product.primaryImage')->where('user_id', id)->paginate()
+  activate Model
+  Model -> DB : SELECT wishlists JOIN products, stores
+  DB --> Model : Daftar item wishlist
+  Model --> Ctrl : Collection
+  deactivate Model
+  Ctrl --> View : Render daftar favorit & stok/harga terkini
+  deactivate Ctrl
+  alt Pindahkan ke Keranjang
+    Buyer -> View : Klik "Tambah ke Keranjang" (lanjut ke UC-11)
+  else Hapus Item
+    Buyer -> Ctrl : DELETE /wishlist/{id}
+    Ctrl -> DB : DELETE FROM wishlists WHERE id=? AND user_id=?
+    Ctrl --> View : Refresh daftar wishlist
+  else Tutup
+    View --> Buyer : Selesai melihat wishlist
+  end
+end
+@enduml

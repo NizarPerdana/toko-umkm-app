@@ -1,0 +1,40 @@
+@startuml sequence-uc-13-hitung-ongkir-lokal
+autonumber
+skinparam shadowing false
+skinparam roundCorner 8
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 11
+
+title **Sequence Diagram — UC-13: Hitung Ongkir Lokal (Zona & Berat)**
+
+control "CheckoutService\n(Pemanggil)" as Caller
+control "ShippingService" as Svc
+entity "ShippingRate /\nSetting" as Model
+database "MySQL\n(shipping_rates, settings)" as DB
+
+Caller -> Svc : calculate(origin, destination, totalWeightGram, service)
+activate Svc
+Svc -> Svc : weightKg = ceil(max(totalWeightGram, 1) / 1000)
+
+Svc -> Model : ShippingRate::matchRoute(origin, destination, service)
+activate Model
+Model -> DB : SELECT rate_per_kg, etd_days FROM shipping_rates\nWHERE origin=? AND destination=? AND service=?
+DB --> Model : Row tarif / null
+Model --> Svc : ShippingRate / null
+deactivate Model
+
+alt Tarif rute spesifik ditemukan
+  Svc -> Svc : Gunakan rate_per_kg & etd_days dari rute
+else Tidak ditemukan rute spesifik
+  Svc -> Model : Setting::get('default_shipping_rate_per_kg')
+  activate Model
+  Model -> DB : SELECT value FROM settings WHERE key='default_shipping_rate_per_kg'
+  DB --> Model : Nilai fallback
+  Model --> Svc : Fallback rate_per_kg
+  deactivate Model
+end
+
+Svc -> Svc : shippingCost = weightKg * ratePerKg
+Svc --> Caller : DTO(service_name, weight_kg, rate_per_kg, shipping_cost, etd_days)
+deactivate Svc
+@enduml
