@@ -1,0 +1,1 @@
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><title>Gangguan sistem</title><body style="font-family:sans-serif;text-align:center;padding:4rem"><h1>Terjadi gangguan</h1><p>Coba lagi beberapa saat. Bila masih terjadi, periksa storage/logs/laravel.log.</p></body></html>

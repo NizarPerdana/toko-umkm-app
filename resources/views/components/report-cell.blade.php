@@ -1,0 +1,2 @@
+@props(['value', 'format' => null])
+{{ match (true) { $value === null => '-', $format === 'money' => rupiah($value), $format === 'number' => number_format($value, 0, ',', '.'), $format === 'signed' => sprintf('%+d', $value), $format === 'percent' => number_format($value, 1, ',', '.').'%', $format === 'decimal' => number_format($value, 2, ',', '.'), $format === 'date' => $value->format('d/m/Y'), $format === 'datetime' => $value->format('d/m/Y H:i'), default => $value } }}

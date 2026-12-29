@@ -1,0 +1,13 @@
+{{-- Invoice pesanan. Nama dan harga produk memakai snapshot saat transaksi. --}}
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><title>Invoice {{ $order->invoice_no }}</title>
+<style>body{font-family:'DejaVu Sans',sans-serif;font-size:11px;color:#1e293b}table{width:100%;border-collapse:collapse}.head td{border-bottom:2px solid #0f766e;padding-bottom:12px;vertical-align:middle}h1{font-size:20px;margin:0;color:#0f766e}.info{margin:18px 0}.info td{vertical-align:top;width:50%;line-height:1.6}.items th{background:#0f766e;color:#fff;text-align:left;padding:8px}.items td{padding:8px;border-bottom:1px solid #e2e8f0}.n{text-align:right!important;white-space:nowrap}.sum{width:46%;margin:12px 0 0 54%}.sum td{padding:4px 8px}.sum .t td{font-weight:bold;font-size:13px;border-top:2px solid #0f766e}</style></head><body>
+<table class="head"><tr><td style="width:56px"><img src="{{ public_path('images/logo.png') }}" width="46" height="46" alt=""></td><td><strong style="font-size:15px">TokoKita</strong><br>Platform E-Commerce UMKM</td><td class="n"><h1>INVOICE</h1>{{ $order->invoice_no }}</td></tr></table>
+<table class="info"><tr><td><strong>Dijual oleh</strong><br>{{ $order->store_name_snapshot }}<br>{{ $order->store->city }}<br><br><strong>Tanggal</strong> {{ $order->created_at->translatedFormat('d F Y H:i') }}<br><strong>Status pesanan</strong> {{ $order->status->label() }}<br><strong>Pembayaran</strong> {{ $order->orderGroup->payment->status->label() }}</td><td><strong>Dikirim kepada</strong><br>{{ $order->recipient_name }} ({{ $order->recipient_phone }})<br>{{ $order->shipping_address_snapshot }}</td></tr></table>
+<table class="items"><tr><th>Produk</th><th class="n">Harga</th><th class="n">Jumlah</th><th class="n">Subtotal</th></tr>
+@foreach ($order->items as $item)<tr><td>{{ $item->full_name }}</td><td class="n">{{ rupiah($item->unit_price) }}</td><td class="n">{{ $item->quantity }}</td><td class="n">{{ rupiah($item->subtotal) }}</td></tr>@endforeach
+</table>
+<table class="sum"><tr><td>Subtotal</td><td class="n">{{ rupiah($order->products_subtotal) }}</td></tr><tr><td>Ongkir ({{ $order->shipping_service }})</td><td class="n">{{ rupiah($order->shipping_cost) }}</td></tr>@if ($order->store_discount > 0)<tr><td>Diskon toko</td><td class="n">-{{ rupiah($order->store_discount) }}</td></tr>@endif<tr class="t"><td>Total</td><td class="n">{{ rupiah($order->total_amount) }}</td></tr></table>
+@if ($order->orderGroup->platform_discount > 0)<p>Tagihan gabungan {{ $order->orderGroup->group_code }} mendapat diskon platform {{ rupiah($order->orderGroup->platform_discount) }}.</p>@endif
+<p style="margin-top:30px;color:#64748b">Invoice ini dibuat otomatis oleh sistem pada {{ now()->translatedFormat('d M Y H:i') }}.</p>
+</body></html>
