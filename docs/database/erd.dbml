@@ -1,0 +1,653 @@
+// ERD TokoKita (DBML). Buka https://dbdiagram.io lalu Import > From DBML.
+// Diturunkan dari docs/uml/class-diagram.puml dan disamakan dengan database/migrations.
+
+Project tokokita {
+  database_type: 'MySQL'
+  Note: 'Platform e-commerce multi-toko UMKM'
+}
+
+// akun pengguna (pembeli, penjual, admin)
+Table users {
+  id "bigint(20) unsigned" [pk, increment]
+  name varchar(100) [not null]
+  email varchar(100) [unique, not null]
+  phone varchar(20)
+  password varchar(255) [not null]
+  avatar_path varchar(255)
+  role "enum('customer','admin')" [not null, default: 'customer']
+  status "enum('active','suspended')" [not null, default: 'active']
+  suspend_reason text
+  email_verified_at timestamp
+  remember_token varchar(100)
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (role, status)
+  }
+}
+
+// pengaturan global platform (key-value)
+Table settings {
+  id "bigint(20) unsigned" [pk, increment]
+  key varchar(100) [unique, not null]
+  value text
+  group varchar(50) [not null, default: 'general']
+  created_at timestamp
+  updated_at timestamp
+}
+
+// kategori global bertingkat (induk - subkategori)
+Table categories {
+  id "bigint(20) unsigned" [pk, increment]
+  parent_id "bigint(20) unsigned" [ref: > categories.id]
+  name varchar(100) [not null]
+  slug varchar(120) [unique, not null]
+  icon_path varchar(255)
+  sort_order "int(10) unsigned" [not null, default: 0]
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (parent_id, sort_order)
+  }
+}
+
+// buku alamat pengiriman pembeli
+Table user_addresses {
+  id "bigint(20) unsigned" [pk, increment]
+  user_id "bigint(20) unsigned" [not null, ref: > users.id]
+  label varchar(50) [not null]
+  recipient_name varchar(100) [not null]
+  recipient_phone varchar(20) [not null]
+  province varchar(100) [not null]
+  city varchar(100) [not null]
+  district varchar(100) [not null]
+  postal_code varchar(10) [not null]
+  full_address text [not null]
+  is_default tinyint(1) [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (user_id, is_default)
+  }
+}
+
+// toko UMKM milik penjual
+Table stores {
+  id "bigint(20) unsigned" [pk, increment]
+  user_id "bigint(20) unsigned" [unique, not null, ref: - users.id]
+  name varchar(100) [not null]
+  slug varchar(120) [unique, not null]
+  description text
+  business_category varchar(100) [not null]
+  phone varchar(20) [not null]
+  province varchar(100) [not null]
+  city varchar(100) [not null]
+  address text [not null]
+  logo_path varchar(255)
+  banner_path varchar(255)
+  verification_doc_path varchar(255)
+  open_time time
+  close_time time
+  is_open tinyint(1) [not null, default: 1]
+  status "enum('pending','active','rejected','suspended')" [not null, default: 'pending']
+  rejection_reason text
+  suspend_reason text
+  verified_by "bigint(20) unsigned" [ref: > users.id]
+  verified_at timestamp
+  suspended_at timestamp
+  avg_rating decimal(3,2) [not null, default: 0.00]
+  reviews_count "int(10) unsigned" [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (status, verified_at)
+  }
+}
+
+// rekening bank tujuan pencairan dana toko
+Table store_bank_accounts {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  bank_name varchar(50) [not null]
+  account_number varchar(40) [not null]
+  account_holder_name varchar(100) [not null]
+  is_primary tinyint(1) [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+}
+
+// produk yang dijual toko
+Table products {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  category_id "bigint(20) unsigned" [not null, ref: > categories.id]
+  name varchar(200) [not null]
+  slug varchar(220) [unique, not null]
+  description longtext
+  condition "enum('baru','bekas')" [not null, default: 'baru']
+  min_order "int(10) unsigned" [not null, default: 1]
+  weight_gram "int(10) unsigned" [not null]
+  base_price decimal(12,2) [not null]
+  compare_price decimal(12,2)
+  cost_price decimal(12,2)
+  stock "int(10) unsigned" [not null, default: 0]
+  low_stock_threshold "int(10) unsigned" [not null, default: 5]
+  has_variants tinyint(1) [not null, default: 0]
+  avg_rating decimal(3,2) [not null, default: 0.00]
+  reviews_count "int(10) unsigned" [not null, default: 0]
+  sold_count "int(10) unsigned" [not null, default: 0]
+  status "enum('draft','active','archived','takedown')" [not null, default: 'draft']
+  moderation_note text
+  moderated_by "bigint(20) unsigned" [ref: > users.id]
+  moderated_at timestamp
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (status, category_id)
+    (store_id, status)
+  }
+}
+
+// varian/SKU produk dengan harga dan stok sendiri
+Table product_variants {
+  id "bigint(20) unsigned" [pk, increment]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  name varchar(100) [not null]
+  sku varchar(60) [unique, not null]
+  price decimal(12,2) [not null]
+  compare_price decimal(12,2)
+  cost_price decimal(12,2)
+  weight_gram "int(10) unsigned" [not null]
+  stock "int(10) unsigned" [not null, default: 0]
+  low_stock_threshold "int(10) unsigned" [not null, default: 5]
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (product_id, is_active)
+  }
+}
+
+// galeri gambar produk
+Table product_images {
+  id "bigint(20) unsigned" [pk, increment]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  image_path varchar(255) [not null]
+  is_primary tinyint(1) [not null, default: 0]
+  sort_order "int(10) unsigned" [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (product_id, sort_order)
+  }
+}
+
+// buku besar mutasi stok (hanya ditambah, tidak diubah)
+Table stock_movements {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  variant_id "bigint(20) unsigned" [ref: > product_variants.id]
+  type "enum('in','out','sale','cancel_return','opname')" [not null]
+  qty_change int(11) [not null]
+  stock_before "int(10) unsigned" [not null]
+  stock_after "int(10) unsigned" [not null]
+  reference_type varchar(50)
+  reference_id "bigint(20) unsigned"
+  reason text
+  created_by "bigint(20) unsigned" [ref: > users.id]
+  created_at timestamp [not null, default: `current_timestamp()`]
+
+  indexes {
+    (reference_type, reference_id)
+    (store_id, type, created_at)
+  }
+}
+
+// voucher diskon toko dan platform
+Table vouchers {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [ref: > stores.id]
+  scope "enum('store','platform')" [not null]
+  code varchar(30) [unique, not null]
+  name varchar(100) [not null]
+  type "enum('percentage','fixed')" [not null]
+  value decimal(12,2) [not null]
+  max_discount decimal(12,2)
+  min_purchase decimal(12,2) [not null, default: 0.00]
+  usage_limit "int(10) unsigned"
+  usage_limit_per_user "int(10) unsigned" [not null, default: 1]
+  starts_at timestamp
+  ends_at timestamp
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (scope, is_active)
+  }
+}
+
+// tabel pivot produk favorit (N:M users - products)
+Table wishlists {
+  id "bigint(20) unsigned" [pk, increment]
+  user_id "bigint(20) unsigned" [not null, ref: > users.id]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (user_id, product_id) [unique]
+  }
+}
+
+// keranjang belanja (satu per pengguna)
+Table carts {
+  id "bigint(20) unsigned" [pk, increment]
+  user_id "bigint(20) unsigned" [unique, not null, ref: - users.id]
+  created_at timestamp
+  updated_at timestamp
+}
+
+// isi keranjang lintas toko
+Table cart_items {
+  id "bigint(20) unsigned" [pk, increment]
+  cart_id "bigint(20) unsigned" [not null, ref: > carts.id]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  variant_id "bigint(20) unsigned" [ref: > product_variants.id]
+  quantity "int(10) unsigned" [not null, default: 1]
+  is_selected tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (cart_id, product_id, variant_id) [unique]
+  }
+}
+
+// satu kali checkout; dipecah menjadi beberapa pesanan per toko
+Table order_groups {
+  id "bigint(20) unsigned" [pk, increment]
+  user_id "bigint(20) unsigned" [not null, ref: > users.id]
+  group_code varchar(30) [unique, not null]
+  platform_voucher_id "bigint(20) unsigned" [ref: > vouchers.id]
+  products_total decimal(14,2) [not null]
+  shipping_total decimal(14,2) [not null]
+  store_discount_total decimal(14,2) [not null, default: 0.00]
+  platform_discount decimal(14,2) [not null, default: 0.00]
+  grand_total decimal(14,2) [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+// pesanan per toko beserta snapshot transaksi
+Table orders {
+  id "bigint(20) unsigned" [pk, increment]
+  order_group_id "bigint(20) unsigned" [not null, ref: > order_groups.id]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  user_id "bigint(20) unsigned" [not null, ref: > users.id]
+  invoice_no varchar(40) [unique, not null]
+  store_name_snapshot varchar(100) [not null]
+  recipient_name varchar(100) [not null]
+  recipient_phone varchar(20) [not null]
+  shipping_address_snapshot text [not null]
+  destination_city varchar(100) [not null]
+  shipping_service varchar(50) [not null]
+  courier_name varchar(50)
+  tracking_number varchar(60)
+  total_weight_gram "int(10) unsigned" [not null]
+  shipping_cost decimal(12,2) [not null]
+  store_voucher_id "bigint(20) unsigned" [ref: > vouchers.id]
+  products_subtotal decimal(14,2) [not null]
+  store_discount decimal(14,2) [not null, default: 0.00]
+  commission_rate decimal(5,2) [not null, default: 0.00]
+  commission_amount decimal(14,2) [not null, default: 0.00]
+  total_amount decimal(14,2) [not null]
+  seller_net_amount decimal(14,2) [not null]
+  buyer_note text
+  status "enum('menunggu_pembayaran','menunggu_verifikasi','diproses','dikemas','dikirim','selesai','dibatalkan','komplain','dikembalikan')" [not null, default: 'menunggu_pembayaran']
+  cancelled_by varchar(20)
+  cancel_reason text
+  is_auto_completed tinyint(1) [not null, default: 0]
+  packed_at timestamp
+  shipped_at timestamp
+  auto_complete_at timestamp
+  completed_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (status, auto_complete_at)
+    (status, created_at)
+    (store_id, status, created_at)
+    (user_id, status)
+  }
+}
+
+// rincian produk pesanan (harga dan nama dibekukan)
+Table order_items {
+  id "bigint(20) unsigned" [pk, increment]
+  order_id "bigint(20) unsigned" [not null, ref: > orders.id]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  variant_id "bigint(20) unsigned" [ref: > product_variants.id]
+  product_name_snapshot varchar(200) [not null]
+  variant_name_snapshot varchar(100)
+  sku_snapshot varchar(60)
+  unit_price decimal(12,2) [not null]
+  unit_cost_price decimal(12,2)
+  weight_gram "int(10) unsigned" [not null]
+  quantity "int(10) unsigned" [not null]
+  subtotal decimal(14,2) [not null]
+  created_at timestamp
+  updated_at timestamp
+}
+
+// riwayat perubahan status pesanan
+Table order_status_histories {
+  id "bigint(20) unsigned" [pk, increment]
+  order_id "bigint(20) unsigned" [not null, ref: > orders.id]
+  status "enum('menunggu_pembayaran','menunggu_verifikasi','diproses','dikemas','dikirim','selesai','dibatalkan','komplain','dikembalikan')" [not null]
+  note text
+  changed_by "bigint(20) unsigned" [ref: > users.id]
+  created_at timestamp [not null, default: `current_timestamp()`]
+
+  indexes {
+    (order_id, created_at)
+  }
+}
+
+// komplain/retur dan keputusan sengketa
+Table order_complaints {
+  id "bigint(20) unsigned" [pk, increment]
+  order_id "bigint(20) unsigned" [unique, not null, ref: - orders.id]
+  user_id "bigint(20) unsigned" [not null, ref: > users.id]
+  reason varchar(100) [not null]
+  description text [not null]
+  evidence_path varchar(255)
+  seller_response text
+  seller_evidence_path varchar(255)
+  responded_at timestamp
+  status "enum('open','waiting_admin','resolved_refund','resolved_release')" [not null, default: 'open']
+  admin_decision text
+  resolved_by "bigint(20) unsigned" [ref: > users.id]
+  resolved_at timestamp
+  created_at timestamp
+  updated_at timestamp
+}
+
+// tagihan dan bukti transfer per checkout
+Table payments {
+  id "bigint(20) unsigned" [pk, increment]
+  order_group_id "bigint(20) unsigned" [unique, not null, ref: - order_groups.id]
+  payment_method varchar(30) [not null, default: 'bank_transfer']
+  amount decimal(14,2) [not null]
+  sender_bank varchar(50)
+  sender_account_name varchar(100)
+  transferred_amount decimal(14,2)
+  transferred_at timestamp
+  proof_path varchar(255)
+  status "enum('unpaid','pending','paid','expired','refunded')" [not null, default: 'unpaid']
+  rejection_reason text
+  verified_by "bigint(20) unsigned" [ref: > users.id]
+  verified_at timestamp
+  expired_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (status, expired_at)
+  }
+}
+
+// pengembalian dana ke pembeli
+Table refunds {
+  id "bigint(20) unsigned" [pk, increment]
+  order_id "bigint(20) unsigned" [unique, not null, ref: - orders.id]
+  payment_id "bigint(20) unsigned" [not null, ref: > payments.id]
+  amount decimal(14,2) [not null]
+  reason varchar(255) [not null]
+  transfer_reference varchar(100)
+  proof_path varchar(255)
+  status "enum('pending','completed')" [not null, default: 'pending']
+  processed_by "bigint(20) unsigned" [ref: > users.id]
+  processed_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (status, created_at)
+  }
+}
+
+// saldo toko: tertahan, tersedia, dan ditahan untuk pencairan
+Table store_wallets {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [unique, not null, ref: - stores.id]
+  available_balance decimal(14,2) [not null, default: 0.00]
+  pending_balance decimal(14,2) [not null, default: 0.00]
+  held_withdrawal decimal(14,2) [not null, default: 0.00]
+  created_at timestamp
+  updated_at timestamp
+}
+
+// buku besar saldo tersedia toko (hanya ditambah, tidak diubah)
+Table wallet_transactions {
+  id "bigint(20) unsigned" [pk, increment]
+  wallet_id "bigint(20) unsigned" [not null, ref: > store_wallets.id]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  type "enum('credit_sale','commission','withdrawal_hold','withdrawal_paid','withdrawal_rejected','refund')" [not null]
+  debit decimal(14,2) [not null, default: 0.00]
+  credit decimal(14,2) [not null, default: 0.00]
+  balance_after decimal(14,2) [not null]
+  reference_type varchar(50)
+  reference_id "bigint(20) unsigned"
+  description varchar(255)
+  created_at timestamp [not null, default: `current_timestamp()`]
+
+  indexes {
+    (reference_type, reference_id, type)
+    (store_id, created_at)
+  }
+}
+
+// pengajuan pencairan dana toko
+Table withdrawals {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  bank_account_id "bigint(20) unsigned" [not null, ref: > store_bank_accounts.id]
+  withdrawal_code varchar(30) [unique, not null]
+  bank_name_snapshot varchar(50) [not null]
+  account_number_snapshot varchar(40) [not null]
+  account_holder_snapshot varchar(100) [not null]
+  amount decimal(14,2) [not null]
+  note text
+  status "enum('pending','paid','rejected')" [not null, default: 'pending']
+  transfer_reference varchar(100)
+  proof_path varchar(255)
+  rejection_reason text
+  processed_by "bigint(20) unsigned" [ref: > users.id]
+  processed_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (status, created_at)
+  }
+}
+
+// pemakaian voucher
+Table voucher_usages {
+  id "bigint(20) unsigned" [pk, increment]
+  voucher_id "bigint(20) unsigned" [not null, ref: > vouchers.id]
+  user_id "bigint(20) unsigned" [not null, ref: > users.id]
+  order_group_id "bigint(20) unsigned" [not null, ref: > order_groups.id]
+  order_id "bigint(20) unsigned" [ref: > orders.id]
+  discount_amount decimal(14,2) [not null]
+  used_at timestamp [not null, default: `current_timestamp()`]
+
+  indexes {
+    (voucher_id, user_id)
+  }
+}
+
+// ulasan terverifikasi (satu per item pesanan)
+Table product_reviews {
+  id "bigint(20) unsigned" [pk, increment]
+  order_item_id "bigint(20) unsigned" [unique, not null, ref: - order_items.id]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  user_id "bigint(20) unsigned" [not null, ref: > users.id]
+  rating "tinyint(3) unsigned" [not null]
+  comment text
+  photo_path varchar(255)
+  seller_reply text
+  seller_replied_at timestamp
+  is_visible tinyint(1) [not null, default: 1]
+  moderation_note text
+  created_at timestamp
+  updated_at timestamp
+  deleted_at timestamp
+
+  indexes {
+    (product_id, is_visible)
+  }
+}
+
+// banner promosi beranda
+Table banners {
+  id "bigint(20) unsigned" [pk, increment]
+  title varchar(100) [not null]
+  image_path varchar(255) [not null]
+  target_url varchar(255)
+  sort_order "int(10) unsigned" [not null, default: 0]
+  starts_at timestamp
+  ends_at timestamp
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (is_active, sort_order)
+  }
+}
+
+// tarif ongkir lokal per rute dan layanan
+Table shipping_rates {
+  id "bigint(20) unsigned" [pk, increment]
+  origin_city varchar(100) [not null]
+  destination_city varchar(100) [not null]
+  service_name varchar(50) [not null]
+  rate_per_kg decimal(12,2) [not null]
+  etd_days varchar(20) [not null]
+  is_active tinyint(1) [not null, default: 1]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (origin_city, destination_city, service_name) [unique]
+  }
+}
+
+// notifikasi dalam aplikasi (format bawaan Laravel)
+Table notifications {
+  id char(36) [pk]
+  type varchar(255) [not null]
+  notifiable_type varchar(255) [not null]
+  notifiable_id "bigint(20) unsigned" [not null]
+  data longtext [not null]
+  read_at timestamp
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (notifiable_type, notifiable_id)
+  }
+}
+
+// jejak aksi sensitif admin dan keuangan
+Table audit_logs {
+  id "bigint(20) unsigned" [pk, increment]
+  user_id "bigint(20) unsigned" [ref: > users.id]
+  action varchar(60) [not null]
+  auditable_type varchar(100) [not null]
+  auditable_id "bigint(20) unsigned" [not null]
+  old_values longtext
+  new_values longtext
+  ip_address varchar(45)
+  user_agent text
+  created_at timestamp [not null, default: `current_timestamp()`]
+
+  indexes {
+    (action, created_at)
+    (auditable_type, auditable_id)
+  }
+}
+
+// ringkasan penjualan bulanan per toko, diisi Scheduler
+Table monthly_sales_summaries {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  year "smallint(5) unsigned" [not null]
+  month "tinyint(3) unsigned" [not null]
+  total_orders "int(10) unsigned" [not null, default: 0]
+  total_revenue decimal(16,2) [not null, default: 0.00]
+  total_commission decimal(16,2) [not null, default: 0.00]
+  avg_order_value decimal(14,2) [not null, default: 0.00]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (store_id, year, month) [unique]
+  }
+}
+
+// statistik penjualan produk, diisi Scheduler
+Table product_sales_stats {
+  id "bigint(20) unsigned" [pk, increment]
+  product_id "bigint(20) unsigned" [not null, ref: > products.id]
+  period "enum('monthly','alltime')" [not null]
+  total_sold "int(10) unsigned" [not null, default: 0]
+  total_revenue decimal(16,2) [not null, default: 0.00]
+  avg_rating decimal(3,2) [not null, default: 0.00]
+  review_count "int(10) unsigned" [not null, default: 0]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (product_id, period) [unique]
+  }
+}
+
+// statistik performa toko, diisi Scheduler
+Table store_performance_stats {
+  id "bigint(20) unsigned" [pk, increment]
+  store_id "bigint(20) unsigned" [not null, ref: > stores.id]
+  period "enum('monthly','alltime')" [not null]
+  total_orders "int(10) unsigned" [not null, default: 0]
+  total_revenue decimal(16,2) [not null, default: 0.00]
+  completion_rate decimal(5,2) [not null, default: 0.00]
+  avg_rating decimal(3,2) [not null, default: 0.00]
+  created_at timestamp
+  updated_at timestamp
+
+  indexes {
+    (store_id, period) [unique]
+  }
+}

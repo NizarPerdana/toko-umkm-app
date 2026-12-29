@@ -847,7 +847,7 @@ package "app/Policies & app/Http/Middleware" {
     class EnsureStoreIsActive {
         +handle(request, next) : Response
     }
-    class AddressPolicy {
+    class UserAddressPolicy {
         +update(user, address) : bool
         +delete(user, address) : bool
     }
@@ -858,9 +858,6 @@ package "app/Policies & app/Http/Middleware" {
     class ProductPolicy {
         +update(user, product) : bool
         +delete(user, product) : bool
-    }
-    class InventoryPolicy {
-        +manageStore(user) : bool
     }
     class OrderGroupPolicy {
         +view(user, group) : bool
@@ -876,7 +873,7 @@ package "app/Policies & app/Http/Middleware" {
     class OrderComplaintPolicy {
         +respond(user, complaint) : bool
     }
-    class ReviewPolicy {
+    class ProductReviewPolicy {
         +reply(user, review) : bool
     }
     class VoucherPolicy {
@@ -1219,5 +1216,42 @@ AdminProductController ..> AuditLogService
 AdminReviewController ..> AuditLogService
 AdminUserController ..> AuditLogService
 AdminSettingController ..> AuditLogService
+' ====================================================================
+' TAMBAHAN PERTEMUAN 2-4: ringkasan laporan & berkas privat
+' ====================================================================
+package "app — Ringkasan Laporan (Pertemuan 2-4)" {
+    class MonthlySalesSummary {
+        +bigint store_id <<FK>>
+        +int year
+        +int month
+        +int total_orders
+        +decimal total_revenue
+        +decimal total_commission
+        +decimal avg_order_value
+    }
+    class ProductSalesStat {
+        +bigint product_id <<FK>>
+        +enum period
+        +int total_sold
+        +decimal total_revenue
+    }
+    class StorePerformanceStat {
+        +bigint store_id <<FK>>
+        +enum period
+        +int total_orders
+        +decimal completion_rate
+    }
+    class SummaryService {
+        +sales() : int
+        +products() : int
+        +stores() : int
+    }
+    class PrivateFileController {
+        +show(type, id) : Response
+    }
+}
+SummaryService ..> MonthlySalesSummary : mengisi
+SummaryService ..> ProductSalesStat : mengisi
+SummaryService ..> StorePerformanceStat : mengisi
 
 @enduml
