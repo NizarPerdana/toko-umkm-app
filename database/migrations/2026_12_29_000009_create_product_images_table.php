@@ -1,0 +1,31 @@
+<?php
+
+// Tujuan file: membuat tabel product_images - galeri gambar produk.
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+return new class extends Migration
+{
+    /** Buat tabel. */
+    public function up(): void
+    {
+        Schema::create('product_images', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('product_id')->constrained()->cascadeOnDelete();
+            $table->string('image_path');
+            $table->boolean('is_primary')->default(false);
+            $table->unsignedInteger('sort_order')->default(0);
+            $table->timestamps();
+
+            $table->index(['product_id', 'sort_order']);
+        });
+    }
+
+    /** Hapus tabel. */
+    public function down(): void
+    {
+        Schema::dropIfExists('product_images');
+    }
+};
