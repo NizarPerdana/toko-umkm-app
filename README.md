@@ -103,8 +103,9 @@ Kedua pengujian memakai basis data terpisah sehingga data di `tokokita` tidak te
 
 ## Penulis
 
-**Muhammad Nizar Perdana**, NIM 2310010243
-S1 Teknik Informatika, Universitas Islam Kalimantan Muhammad Arsyad Al Banjari
+**Muhammad Nizar Perdana**, NIM 2310010243  
+S1 Teknik Informatika, Universitas Islam Kalimantan Muhammad Arsyad Al Banjari  
+Email: nizarperdanam@gmail.com  
 GitHub: [@NizarPerdana](https://github.com/NizarPerdana)
 
 Proyek ini dikerjakan dengan bantuan AI: Google Antigravity untuk perancangan (Pertemuan 1) dan Claude untuk implementasi (Pertemuan 2 sampai 4).
