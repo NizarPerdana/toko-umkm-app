@@ -38,7 +38,8 @@ class AdminReportController extends Controller
     /** Tampilkan dataset; tabel layar dibagi per halaman, sedangkan total dan ekspor memakai seluruh data. */
     private function render(string $slug, ReportFilterRequest $request): View
     {
-        $filter = $request->filter();
+        // Performa penjual dibandingkan dalam 3 bulan terakhir, kecuali admin memilih periode lain.
+        $filter = $request->filter($slug === 'stores' ? '3m' : '30d');
         $report = $this->reports->getDataset($slug, $filter);
         $rows = collect($report['rows']);
         $page = LengthAwarePaginator::resolveCurrentPage();

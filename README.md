@@ -96,7 +96,7 @@ npx playwright test
 npx playwright show-report docs/testing/playwright-report
 ```
 
-Kedua pengujian memakai basis data terpisah sehingga data di `tokokita` tidak terhapus. Hasil terakhir: 17 test PHPUnit dan 34 test Playwright lulus.
+Kedua pengujian memakai basis data terpisah sehingga data di `tokokita` tidak terhapus. Hasil terakhir: 19 test PHPUnit dan 34 test Playwright lulus.
 
 ## Dokumentasi
 

@@ -51,7 +51,7 @@ class ReportService
 
     /** Daftar laporan admin: slug => judul. */
     public const ADMIN = [
-        'stores' => 'Laporan Pertumbuhan dan Peringkat Toko',
+        'stores' => 'Laporan Performa dan Pertumbuhan Toko',
         'commissions' => 'Laporan Transaksi dan Komisi',
         'reconciliation' => 'Laporan Rekonsiliasi Pencairan dan Refund',
     ];
@@ -315,7 +315,7 @@ class ReportService
             'summary' => [$this->card('Toko terverifikasi', $rows->count(), 'number'), $this->card('Pesanan selesai', $rows->sum('orders'), 'number'), $this->card('GMV', $rows->sum('gmv'))],
             'charts' => [
                 $this->formatChartPayload(['title' => 'Toko baru per bulan', 'labels' => $new->keys()->map(fn ($m) => $this->monthLabel($m)), 'series' => ['Toko baru' => $new->values()]], 'line'),
-                $this->formatChartPayload(['title' => '10 toko teratas', 'labels' => $top->pluck('name'), 'series' => ['GMV' => $top->pluck('gmv')], 'horizontal' => true, 'money' => true], 'bar'),
+                $this->formatChartPayload(['title' => 'Perbandingan omzet penjual (10 teratas)', 'labels' => $top->pluck('name'), 'series' => ['GMV' => $top->pluck('gmv')], 'horizontal' => true, 'money' => true], 'bar'),
             ],
         ];
     }

@@ -4,11 +4,11 @@
 <x-title title="Ulasan" />
 <div class="mb-8 grid gap-6 lg:grid-cols-2">
     <x-chart :chart="$chart" />
-    <section><h2 class="mb-3">Produk dengan rating terendah</h2><div class="table-wrap">
+    <section><h2 class="mb-3">Rata-rata rating per produk</h2><div class="table-wrap">
     <table class="table">
         <thead><tr><th>Produk</th><th>Toko</th><th class="num">Rating</th><th class="num">Ulasan</th></tr></thead>
         <tbody>
-        @forelse ($top as $product)
+        @forelse ($ratings as $product)
             <tr>
                 <td>{{ $product->name }}</td>
                 <td>{{ $product->store->name }}</td>
@@ -20,9 +20,9 @@
         @endforelse
         </tbody>
     </table>
-</div></section>
+</div><div class="mt-4">{{ $ratings->links() }}</div></section>
 </div>
-<h2 class="mb-3">Moderasi</h2>
+<h2 class="mb-3">Ulasan terbaru untuk dimoderasi</h2>
 <x-filter>
     <x-field name="q" label="Isi ulasan" :value="request('q')" />
     <x-select name="rating" label="Rating" :options="[1 => '1', 2 => '2', 3 => '3', 4 => '4', 5 => '5']" :value="request('rating')" placeholder="Semua" />

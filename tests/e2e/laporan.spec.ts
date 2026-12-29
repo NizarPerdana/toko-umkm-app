@@ -44,6 +44,6 @@ test('dashboard menampilkan KPI yang cocok dengan basis data dan dua grafik', as
     // Kanvas benar-benar tergambar, bukan sekadar ada di halaman.
     const drawn = await page.locator('canvas[data-chart]').first().evaluate((c: HTMLCanvasElement) => c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0));
     expect(drawn).toBe(true);
-    await page.getByRole('link', { name: 'Refresh data' }).click();
+    await page.getByRole('link', { name: 'Refresh Data' }).click();
     await new AppPage(page).expectSuccess('Data dimuat ulang');
 });

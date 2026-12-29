@@ -72,6 +72,28 @@ class PageSmokeTest extends TestCase
         }
     }
 
+    public function test_dashboard_memakai_cache_sampai_data_direfresh(): void
+    {
+        $this->actingAs($this->account('admin'));
+        $active = fn () => collect($this->get('/admin/dashboard')->assertOk()->viewData('kpi'))->firstWhere('label', 'Toko aktif')['value'];
+        $before = $active();
+        \App\Models\Store::where('status', 'pending')->update(['status' => 'active']);
+
+        $this->assertSame($before, $active());
+        $this->get('/admin/dashboard?refresh=1')->assertRedirect();
+        $this->assertSame($before + 1, $active());
+    }
+
+    public function test_performa_penjual_dan_rating_sesuai_modul(): void
+    {
+        $this->actingAs($this->account('admin'));
+        $filter = $this->get('/admin/reports/stores')->assertOk()->assertSee('Perbandingan omzet penjual')->assertSee('preset=3m')->viewData('filter');
+        $this->assertSame(now()->subMonthsNoOverflow(3)->toDateString(), $filter['from']->toDateString());
+
+        $ratings = $this->get('/admin/reviews')->assertOk()->viewData('ratings');
+        $this->assertSame(Product::where('reviews_count', '>', 0)->count(), $ratings->total());
+    }
+
     public function test_halaman_dibatasi_sesuai_peran(): void
     {
         $this->get('/seller/dashboard')->assertRedirect('/login');

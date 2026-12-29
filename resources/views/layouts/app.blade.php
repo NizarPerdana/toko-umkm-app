@@ -12,7 +12,7 @@
             'Platform' => ['admin.dashboard' => 'Ringkasan', 'admin.stores.index' => 'Toko', 'admin.users.index' => 'Pengguna', 'admin.categories.index' => 'Kategori', 'admin.products.index' => 'Moderasi produk', 'admin.reviews.index' => 'Ulasan'],
             'Transaksi' => ['admin.payments.index' => 'Pembayaran', 'admin.refunds.index' => 'Refund', 'admin.complaints.index' => 'Komplain', 'admin.withdrawals.index' => 'Pencairan dana'],
             'Promosi' => ['admin.vouchers.index' => 'Voucher platform', 'admin.banners.index' => 'Banner'],
-            'Laporan' => ['admin.reports.stores' => 'Pertumbuhan toko', 'admin.reports.commissions' => 'Transaksi dan komisi', 'admin.reports.reconciliation' => 'Rekonsiliasi'],
+            'Laporan' => ['admin.reports.stores' => 'Performa penjual', 'admin.reports.commissions' => 'Transaksi dan komisi', 'admin.reports.reconciliation' => 'Rekonsiliasi'],
             'Sistem' => ['admin.settings' => 'Pengaturan', 'admin.audit-logs' => 'Audit log'],
         ],
     ];

@@ -1,4 +1,4 @@
-@props(['filter', 'fields' => [], 'options' => [], 'presets' => ['today' => 'Hari ini', '7d' => '7 hari', '30d' => '30 hari', 'month' => 'Bulan ini', 'year' => 'Tahun ini', '12m' => '12 bulan', 'custom' => 'Rentang sendiri'], 'snapshot' => false])
+@props(['filter', 'fields' => [], 'options' => [], 'presets' => ['today' => 'Hari ini', '7d' => '7 hari', '30d' => '30 hari', 'month' => 'Bulan ini', '3m' => '3 bulan terakhir', 'year' => 'Tahun ini', '12m' => '12 bulan', 'custom' => 'Rentang sendiri'], 'snapshot' => false])
 @php
     $choices = [
         'group_by' => ['Kelompokkan', ['day' => 'Harian', 'week' => 'Mingguan', 'month' => 'Bulanan']], 'sort_by' => ['Urutkan', ['qty' => 'Jumlah terjual', 'revenue' => 'Omzet']],

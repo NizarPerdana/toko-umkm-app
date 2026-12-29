@@ -22,7 +22,7 @@ export default defineConfig({
     projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
     webServer: {
         command: `php artisan migrate:fresh --seed --force && php artisan serve --port=${port} --no-reload`,
-        env: { DB_DATABASE: 'tokokita_e2e', APP_URL: `http://localhost:${port}` },
+        env: { DB_DATABASE: 'tokokita_e2e', CACHE_DRIVER: 'array', APP_URL: `http://localhost:${port}` },
         url: `http://localhost:${port}/login`,
         timeout: 180_000,
         reuseExistingServer: false,

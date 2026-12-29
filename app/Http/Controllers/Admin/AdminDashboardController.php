@@ -13,11 +13,11 @@ use Illuminate\View\View;
 
 class AdminDashboardController extends Controller
 {
-    /** KPI langsung dari basis data; grafik disimpan 10 menit di cache. */
+    /** KPI dan grafik disimpan 10 menit di cache; tombol Refresh Data menghapusnya. */
     public function index(ReportFilterRequest $request, ReportService $reports): View|RedirectResponse
     {
         $filter = $request->filter('12m');
-        $key = "admin-charts:{$filter['from']->format('Ymd')}:{$filter['to']->format('Ymd')}";
+        $key = "admin-dashboard:{$filter['from']->format('Ymd')}:{$filter['to']->format('Ymd')}";
 
         if ($request->boolean('refresh')) {
             Cache::forget($key);
@@ -25,11 +25,11 @@ class AdminDashboardController extends Controller
             return redirect()->route('admin.dashboard', $request->only('preset', 'from', 'to'))->with('success', 'Data dimuat ulang.');
         }
 
-        $data = $reports->getAdminDashboard($filter);
+        $data = Cache::remember($key, 600, fn () => $reports->getAdminDashboard($filter) + ['updated_at' => now()->format('H:i')]);
 
         return view('reports.dashboard', [
             'title' => 'Ringkasan platform', 'subtitle' => 'Seluruh toko', 'route' => 'admin.dashboard', 'filter' => $filter,
-            'kpi' => $data['kpi'], 'charts' => Cache::remember($key, 600, fn () => $data['charts']),
+            'kpi' => $data['kpi'], 'charts' => $data['charts'], 'updatedAt' => $data['updated_at'],
         ]);
     }
 }

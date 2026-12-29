@@ -13,7 +13,7 @@
         'reconciliation' => ['type' => ['withdrawal' => 'Pencairan', 'refund' => 'Refund'], 'status' => ['menunggu' => 'Menunggu', 'ditransfer' => 'Ditransfer', 'ditolak' => 'Ditolak']],
         default => [],
     };
-    $export = ['slug' => $report['slug']] + request()->except('page');
+    $export = ['slug' => $report['slug']] + request()->except('page') + ['preset' => $filter['preset']];
     $numeric = ['money', 'number', 'signed', 'percent', 'decimal'];
 @endphp
 <x-title :title="$report['title']" :subtitle="isset($report['snapshot']) ? 'Posisi stok saat ini' : $filter['from']->translatedFormat('d M Y').' - '.$filter['to']->translatedFormat('d M Y')">

@@ -19,7 +19,7 @@ class ReportFilterRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'preset' => ['nullable', 'in:today,7d,30d,month,year,12m,custom'],
+            'preset' => ['nullable', 'in:today,7d,30d,month,3m,year,12m,custom'],
             'from' => ['nullable', 'date'],
             'to' => ['nullable', 'date', 'after_or_equal:from'],
             'group_by' => ['nullable', 'in:day,week,month'],
@@ -44,6 +44,7 @@ class ReportFilterRequest extends FormRequest
             'today' => now(),
             '7d' => now()->subDays(6),
             'month' => now()->startOfMonth(),
+            '3m' => now()->subMonthsNoOverflow(3),
             'year' => now()->startOfYear(),
             '12m' => now()->subMonths(11)->startOfMonth(),
             'custom' => Carbon::parse($this->validated('from') ?? now()->subDays(29)),

@@ -25,7 +25,7 @@ class AdminReviewController extends Controller
 
         return view('admin.reviews', [
             'chart' => $reports->formatChartPayload(['title' => 'Sebaran rating', 'labels' => $stars->map(fn ($s) => "{$s} bintang"), 'series' => ['Ulasan' => $stars->map(fn ($s) => $counts[$s] ?? 0)]], 'bar'),
-            'top' => Product::where('reviews_count', '>', 0)->with('store')->orderBy('avg_rating')->orderByDesc('reviews_count')->limit(6)->get(),
+            'ratings' => Product::where('reviews_count', '>', 0)->with('store')->orderByDesc('avg_rating')->orderByDesc('reviews_count')->orderBy('id')->paginate(6, ['*'], 'halaman_produk')->withQueryString(),
             'reviews' => ProductReview::with(['product', 'user', 'store'])
                 ->when($request->query('rating'), fn ($q, $rating) => $q->where('rating', (int) $rating))
                 ->when($request->filled('visible'), fn ($q) => $q->where('is_visible', $request->boolean('visible')))
