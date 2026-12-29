@@ -6,6 +6,15 @@ Platform e-commerce multi-toko untuk UMKM. Penjual membuka toko dan mengelola pr
 
 Proyek praktikum **Pemrograman Web Berbasis AI**, Program Studi Teknik Informatika.
 
+## Informasi Penulis
+
+- **Nama**: Muhammad Nizar Perdana
+- **NPM**: 2310010243
+- **Program Studi**: Teknik Informatika
+- **Email**: nizarperdanam@gmail.com
+
+## Tangkapan Layar
+
 | Beranda | Dashboard penjual |
 | --- | --- |
 | ![Beranda](docs/screenshots/beranda.png) | ![Dashboard penjual](docs/screenshots/dashboard-penjual.png) |
@@ -101,12 +110,7 @@ Kedua pengujian memakai basis data terpisah sehingga data di `tokokita` tidak te
 | [`docs/testing/`](docs/testing/laporan-iterasi.md) | Laporan iterasi, hasil test, video, contoh PDF dan Excel |
 | [`.agent/`](.agent) | Rules, skills, dan workflows |
 
-## Penulis
-
-**Muhammad Nizar Perdana**, NIM 2310010243  
-S1 Teknik Informatika, Universitas Islam Kalimantan Muhammad Arsyad Al Banjari  
-Email: nizarperdanam@gmail.com  
-GitHub: [@NizarPerdana](https://github.com/NizarPerdana)
+## Keterangan
 
 Proyek ini dikerjakan dengan bantuan AI: Google Antigravity untuk perancangan (Pertemuan 1) dan Claude untuk implementasi (Pertemuan 2 sampai 4).
 
