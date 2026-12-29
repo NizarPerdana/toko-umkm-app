@@ -108,6 +108,10 @@ abstract class BaseReportExport extends DefaultValueBinder implements FromCollec
             foreach ([$this->dataset['title'], $this->meta['owner'], $this->meta['period']] as $i => $text) {
                 $sheet->setCellValueExplicit('A'.($i + 1), $text, 's');
             }
+            // Kop laporan di kolom A lebih panjang dari datanya, jadi lebar kolom ini ditetapkan sendiri.
+            $isDate = str_starts_with(array_values($this->dataset['columns'])[0][1] ?? '', 'date');
+            $sheet->getColumnDimension('A')->setAutoSize(false)->setWidth($isDate ? 24 : 42);
+            $sheet->getPageSetup()->setOrientation('landscape')->setFitToWidth(1)->setFitToHeight(0);
             $sheet->freezePane('A'.(self::HEADER_ROW + 1));
         }];
     }
