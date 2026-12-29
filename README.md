@@ -14,9 +14,11 @@ Proyek praktikum **Pemrograman Web Berbasis AI**, Program Studi Teknik Informati
 | --- | --- |
 | ![Dashboard admin](docs/screenshots/dashboard-admin.png) | ![Laporan penjualan](docs/screenshots/laporan-penjualan.png) |
 
-| Laporan PDF | Hasil test Playwright |
+| Laporan PDF | Laporan Excel |
 | --- | --- |
-| ![PDF](docs/screenshots/laporan-pdf.png) | ![Playwright](docs/screenshots/hasil-playwright.png) |
+| ![PDF](docs/screenshots/laporan-pdf.png) | ![Excel](docs/screenshots/laporan-excel.png) |
+
+![Hasil test Playwright](docs/screenshots/hasil-playwright.png)
 
 ## Fitur
 
